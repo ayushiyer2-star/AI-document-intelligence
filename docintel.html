@@ -1,0 +1,1668 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DocIntel — AI Document Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem("di-theme") || "system";
+      var d = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.classList.toggle("dark", d);
+    } catch (e) {
+      if (matchMedia("(prefers-color-scheme: dark)").matches) document.documentElement.classList.add("dark");
+    }
+  })();
+</script>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#eef1fb;--fg:#141a33;--muted:#5b6180;--primary:#5b54e8;--ring:#5b54e8;
+  --glass:rgba(255,255,255,.55);--glass-strong:rgba(255,255,255,.75);--glass-subtle:rgba(255,255,255,.35);
+  --glass-border:rgba(255,255,255,.75);--hair:rgba(20,26,51,.08);
+  --shadow:0 1px 0 0 rgba(255,255,255,.6) inset,0 10px 40px -12px rgba(40,48,120,.2);
+  --seq:#2a78d6;--good:#0ca30c;--warning:#fab219;--serious:#ec835a;--critical:#d03b3b;
+  --m1:rgba(129,140,248,.45);--m2:rgba(192,132,252,.35);--m3:rgba(56,189,248,.35);--m4:rgba(244,114,182,.22);
+  --radius:16px;
+}
+.dark{
+  color-scheme:dark;
+  --bg:#060915;--fg:#eef0fb;--muted:#a3a9c6;--primary:#8b85ff;--ring:#8b85ff;
+  --glass:rgba(255,255,255,.055);--glass-strong:rgba(255,255,255,.09);--glass-subtle:rgba(255,255,255,.03);
+  --glass-border:rgba(255,255,255,.1);--hair:rgba(255,255,255,.07);
+  --shadow:0 1px 0 0 rgba(255,255,255,.06) inset,0 16px 48px -16px rgba(0,0,0,.6);
+  --seq:#3987e5;
+  --m1:rgba(99,102,241,.32);--m2:rgba(168,85,247,.24);--m3:rgba(14,165,233,.2);--m4:rgba(236,72,153,.12);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg)}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--fg);min-height:100vh;-webkit-font-smoothing:antialiased;font-size:14px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+a{color:inherit;text-decoration:none}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;background:var(--hair);border-radius:4px;padding:1px 5px}
+::selection{background:color-mix(in srgb,var(--primary) 30%,transparent)}
+*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 35%,transparent) transparent}
+svg.i{width:16px;height:16px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mesh{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;
+  background:radial-gradient(40rem 32rem at 8% 8%,var(--m1),transparent 60%),radial-gradient(36rem 30rem at 92% 12%,var(--m2),transparent 60%),
+  radial-gradient(42rem 34rem at 78% 95%,var(--m3),transparent 60%),radial-gradient(30rem 26rem at 18% 88%,var(--m4),transparent 60%),var(--bg)}
+.mesh:after{content:"";position:absolute;inset:0;background-image:linear-gradient(var(--hair) 1px,transparent 1px),linear-gradient(90deg,var(--hair) 1px,transparent 1px);
+  background-size:44px 44px;mask-image:radial-gradient(ellipse at center,#000 30%,transparent 80%);opacity:.5}
+.orb{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55;animation:float 22s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(40px,-30px) scale(1.08)}66%{transform:translate(-30px,25px) scale(.95)}}
+@media (prefers-reduced-motion:reduce){.orb{animation:none}}
+.glass{background:var(--glass);border:1px solid var(--glass-border);box-shadow:var(--shadow);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%)}
+.glass-strong{background:var(--glass-strong);border:1px solid var(--glass-border);box-shadow:var(--shadow);backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%)}
+.glass-subtle{background:var(--glass-subtle);border:1px solid var(--glass-border);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.lift{transition:transform .2s,background .2s}.lift:hover{transform:translateY(-1px);background:var(--glass-strong)}
+.grad-text{background:linear-gradient(90deg,#6366f1,#8b5cf6,#0ea5e9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.dark .grad-text{background:linear-gradient(90deg,#a5b4fc,#c4b5fd,#7dd3fc);-webkit-background-clip:text;background-clip:text}
+.muted{color:var(--muted)}.xs{font-size:12px}.sm{font-size:13px}.b{font-weight:600}.num{font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:center;gap:8px}.wrap{flex-wrap:wrap}.between{justify-content:space-between}.grow{flex:1;min-width:0}
+.trunc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:1fr}}
+@media (max-width:720px){.g2,.g4{grid-template-columns:1fr}}
+.mt{margin-top:16px}.mt2{margin-top:24px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* shell */
+.shell{display:flex;min-height:100vh}
+.side{position:sticky;top:12px;margin:12px 0 12px 12px;height:calc(100vh - 24px);width:256px;border-radius:20px;padding:12px;display:flex;flex-direction:column;flex-shrink:0;transition:width .3s;z-index:30}
+.side.collapsed{width:72px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 20px}
+.logo{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#6366f1,#8b5cf6,#0ea5e9);box-shadow:0 8px 24px -6px rgba(99,102,241,.7);flex-shrink:0}
+.brand-name{font-weight:600;font-size:15px;letter-spacing:-.01em}
+.nav{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:18px}
+.nav-title{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:0 12px 6px}
+.nav a{position:relative;display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:10px;color:var(--muted);font-weight:500;transition:.15s}
+.nav a:hover{background:var(--glass-strong);color:var(--fg)}
+.nav a.active{background:var(--glass-strong);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.nav a.active svg{color:var(--primary)}
+.nav a.active:before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);height:20px;width:3px;border-radius:0 3px 3px 0;background:linear-gradient(#6366f1,#38bdf8)}
+.side.collapsed .lbl,.side.collapsed .nav-title,.side.collapsed .brand-text,.side.collapsed .user-text{display:none}
+.side.collapsed .nav a{justify-content:center;padding:9px 0}
+.user{display:flex;align-items:center;gap:10px;border-radius:14px;padding:10px;margin-top:10px}
+.avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:600;background:linear-gradient(135deg,#38bdf8,#6366f1);flex-shrink:0}
+.collapse{margin-top:8px;padding:6px;border-radius:8px;color:var(--muted);display:flex;justify-content:center;gap:6px;font-size:12px}
+.collapse:hover{background:var(--glass-strong);color:var(--fg)}
+.main-col{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{position:sticky;top:0;z-index:20;padding:12px 16px 0}
+.topbar{height:56px;border-radius:18px;padding:0 14px;display:flex;align-items:center;gap:10px}
+.search-btn{margin-left:auto;height:36px;width:260px;border-radius:10px;padding:0 10px;display:flex;align-items:center;gap:8px;color:var(--muted)}
+.search-btn:hover{color:var(--fg)}
+kbd{font-size:10px;border:1px solid var(--hair);border-radius:4px;padding:1px 5px;color:var(--muted)}
+.health{height:36px;border-radius:10px;padding:0 12px;display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;max-width:260px}
+.health span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.theme{display:flex;height:36px;border-radius:10px;padding:2px}
+.theme button{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--muted)}
+.theme button.on{background:var(--glass-strong);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.menu-btn{display:none;padding:4px;color:var(--muted)}
+main{padding:24px 24px 48px;animation:fade .35s ease-out both}
+.page{max-width:1280px;margin:0 auto}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (max-width:860px){
+  .side{display:none}.menu-btn{display:block}.search-btn{width:36px;justify-content:center}.search-btn span,.search-btn kbd,.health,.theme{display:none}
+  main{padding:20px 12px 40px}.top{padding:12px 12px 0}
+  .side.mobile{display:flex;position:fixed;top:0;left:0;margin:12px;height:calc(100vh - 24px);width:280px;z-index:60}
+}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.3);backdrop-filter:blur(3px);z-index:55;display:none}
+.scrim.on{display:block}
+
+/* components */
+.card{border-radius:var(--radius)}.pad{padding:20px}
+.card-h{padding:20px 20px 12px}.card-t{font-weight:600;font-size:15px}.card-d{color:var(--muted);font-size:13px;margin-top:4px}
+.card-c{padding:0 20px 20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 16px;border-radius:10px;font-weight:500;white-space:nowrap;transition:.2s}
+.btn:active{transform:scale(.98)}
+.btn-p{color:#fff;background:linear-gradient(135deg,#6366f1,#7c3aed);box-shadow:0 8px 24px -8px rgba(99,102,241,.65)}
+.btn-p:hover{filter:brightness(1.1)}
+.btn-d{color:#fff;background:linear-gradient(135deg,#e5484d,#c2262b);box-shadow:0 8px 24px -10px rgba(220,38,38,.6)}
+.btn-d:hover{filter:brightness(1.08)}
+.btn-s{background:var(--glass);border:1px solid var(--glass-border)}
+.btn-s:hover{background:var(--glass-strong)}
+.btn-g{color:var(--muted)}.btn-g:hover{background:var(--glass-strong);color:var(--fg)}
+.btn-lg{height:44px;padding:0 22px;font-size:15px}.btn-sm{height:30px;padding:0 12px;font-size:12px}
+.btn:disabled{opacity:.5;pointer-events:none}
+.icon-btn{width:32px;height:32px;border-radius:8px;display:inline-grid;place-items:center;color:var(--muted);transition:.15s}
+.icon-btn:hover{background:var(--glass-strong);color:var(--critical)}
+.field{height:36px;border-radius:10px;padding:0 12px;border:1px solid var(--glass-border);background:var(--glass);backdrop-filter:blur(10px);outline:none;width:100%}
+.field:focus{border-color:color-mix(in srgb,var(--primary) 55%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 22%,transparent)}
+textarea.field{height:auto;padding:10px 12px;resize:vertical}
+select.field{width:auto;padding:0 10px}select.field option{background:var(--bg)}
+.cbx{width:16px;height:16px;accent-color:var(--primary);cursor:pointer;vertical-align:middle}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:500;white-space:nowrap;border:1px solid var(--glass-border);background:var(--glass)}
+.pill svg{width:14px;height:14px}
+.tag{display:inline-flex;align-items:center;border-radius:999px;padding:2px 9px;font-size:12px;border:1px solid var(--hair);white-space:nowrap}
+.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--primary);margin-bottom:4px}
+h1.title{font-size:28px;font-weight:600;letter-spacing:-.02em}
+.ph{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:24px}
+.ph p{color:var(--muted);margin-top:6px;max-width:680px}
+table{width:100%;border-collapse:collapse}
+th{height:40px;padding:0 16px;text-align:left;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+td{padding:12px 16px;border-top:1px solid var(--hair);vertical-align:middle}
+tbody tr{transition:background .15s}tbody tr:hover{background:var(--glass-subtle)}
+tr.sel{background:color-mix(in srgb,var(--primary) 8%,transparent)}
+.tbl-wrap{overflow-x:auto}
+.ext{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--primary) 12%,transparent);color:var(--primary);font-size:10px;font-weight:700;text-transform:uppercase;flex-shrink:0}
+.ico-box{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--primary) 12%,transparent);color:var(--primary);flex-shrink:0}
+.ico-box svg{width:18px;height:18px}
+.progress{height:6px;border-radius:999px;background:color-mix(in srgb,var(--primary) 15%,transparent);overflow:hidden}
+.progress>div{height:100%;border-radius:999px;background:linear-gradient(90deg,#6366f1,#38bdf8);transition:width .5s}
+.tabs{display:inline-flex;max-width:100%;overflow-x:auto;border-radius:14px;padding:4px;gap:2px}
+.tabs button{display:inline-flex;align-items:center;gap:6px;padding:0 12px;height:32px;border-radius:10px;color:var(--muted);font-weight:500;white-space:nowrap}
+.tabs button svg{width:14px;height:14px}
+.tabs button:hover{color:var(--fg)}
+.tabs button.on{background:var(--glass-strong);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.dl{display:grid;grid-template-columns:180px 1fr;gap:12px 24px}
+@media (max-width:640px){.dl{grid-template-columns:1fr}}
+.dl dt{color:var(--muted)}
+.bar-track{height:8px;border-radius:999px;background:var(--hair)}
+.bar-fill{height:8px;border-radius:999px;background:var(--seq);transition:width .7s}
+.stack{display:flex;height:12px;gap:2px;border-radius:999px;overflow:hidden}
+.finding{position:relative;border-radius:14px;padding:16px 16px 16px 20px;overflow:hidden}
+.finding:before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--sev)}
+blockquote{border-left:2px solid var(--hair);padding-left:12px;font-style:italic;color:var(--muted);margin-top:8px}
+.drop{position:relative;overflow:hidden;border-radius:18px;border:2px dashed color-mix(in srgb,var(--primary) 35%,transparent);padding:44px 24px;text-align:center;cursor:pointer;transition:.2s}
+.drop:hover,.drop.over{border-color:var(--primary)}
+.drop.over{transform:scale(1.01);background:color-mix(in srgb,var(--primary) 10%,transparent)}
+.drop-ico{width:56px;height:56px;margin:0 auto;border-radius:16px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#6366f1,#7c3aed);box-shadow:0 10px 30px -8px rgba(99,102,241,.7)}
+.drop-ico svg{width:24px;height:24px}
+.empty{padding:48px 24px;text-align:center}
+.empty .ico-box{margin:0 auto 14px;width:48px;height:48px;border-radius:16px}
+.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.bulk{position:sticky;top:84px;z-index:15;display:flex;align-items:center;flex-wrap:wrap;gap:10px;border-radius:14px;padding:10px 14px;margin-top:12px;animation:fade .2s ease-out}
+.warn-box{border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.5;border:1px solid color-mix(in srgb,var(--warning) 50%,transparent);background:color-mix(in srgb,var(--warning) 10%,transparent)}
+.note-box{border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.5;border:1px solid color-mix(in srgb,var(--primary) 35%,transparent);background:color-mix(in srgb,var(--primary) 7%,transparent)}
+
+/* pipeline */
+.flow{display:flex;align-items:stretch;flex-wrap:nowrap}
+.stage{flex:1;min-width:0;border-radius:16px;padding:14px}
+.stage .ico-box{width:32px;height:32px;border-radius:10px}
+.stage-n{font-size:10.5px;font-weight:600;color:var(--primary);letter-spacing:.1em;text-transform:uppercase}
+.arrow{display:grid;place-items:center;width:26px;color:var(--muted);flex-shrink:0}
+@media (max-width:980px){.flow{flex-direction:column}.arrow{width:auto;height:22px}.arrow svg{transform:rotate(90deg)}}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fl{display:grid;gap:6px;font-size:12px;font-weight:500;color:var(--muted)}
+.fl .field{color:var(--fg);font-weight:400;font-size:13px}
+.full{grid-column:1/-1}
+@media(max-width:640px){.form-grid{grid-template-columns:1fr}}
+.code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;white-space:pre;overflow:auto;max-height:380px;border-radius:12px;padding:14px;margin-top:10px}
+.preset{border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}
+
+/* chat */
+.chat{display:flex;flex-direction:column;border-radius:18px;overflow:hidden;min-height:560px}
+.chat-body{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:18px}
+.msg{display:flex;gap:12px;max-width:100%}.msg.user{flex-direction:row-reverse}
+.msg-ico{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex-shrink:0}
+.msg-ico svg{width:14px;height:14px}
+.bubble{border-radius:18px;padding:10px 16px;max-width:min(680px,85%);white-space:pre-wrap;line-height:1.55;overflow-wrap:anywhere}
+.msg.user .bubble{color:#fff;background:linear-gradient(135deg,#6366f1,#7c3aed);border-top-right-radius:6px;box-shadow:0 8px 20px -10px rgba(99,102,241,.8)}
+.msg.bot .bubble{border-top-left-radius:6px}
+.cite{display:inline-block;padding:0 5px;border-radius:5px;font-size:11px;font-weight:600;background:color-mix(in srgb,var(--primary) 14%,transparent);color:var(--primary);margin:0 1px}
+.sources{margin-top:8px;display:grid;gap:8px;max-width:min(680px,85%)}
+.src{border-radius:12px;padding:10px 12px;font-size:12px}
+.meta{font-size:11px;color:var(--muted);margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.chat-in{display:flex;gap:8px;padding:12px;border-top:1px solid var(--hair);background:var(--glass-subtle)}
+.sugg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:20px}
+@media (max-width:640px){.sugg{grid-template-columns:1fr}}
+.sugg button{text-align:left;padding:10px 12px;border-radius:12px}
+mark{background:rgba(250,178,25,.35);color:inherit;border-radius:3px;padding:0 2px}
+
+/* overlays, toasts */
+.overlay{position:fixed;inset:0;z-index:90;display:none;align-items:flex-start;justify-content:center;padding:12vh 16px 0;background:rgba(0,0,0,.2);backdrop-filter:blur(4px)}
+.dark .overlay{background:rgba(0,0,0,.5)}
+.overlay.on{display:flex}
+#modal{z-index:95;padding-top:16vh}
+.modal{width:100%;max-width:470px;border-radius:20px;padding:22px;animation:fade .2s ease-out}
+.palette{width:100%;max-width:580px;border-radius:20px;overflow:hidden;animation:fade .2s ease-out}
+.pal-in{display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--hair)}
+.pal-in input{height:56px;flex:1;background:none;border:0;outline:none;font-size:15px}
+.pal-list{max-height:50vh;overflow-y:auto;padding:8px}
+.pal-g{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:8px 8px 4px}
+.pal-i{width:100%;display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:10px;text-align:left}
+.pal-i.on{background:var(--glass-strong)}
+.toasts{position:fixed;right:16px;bottom:16px;z-index:100;display:flex;flex-direction:column;gap:8px;width:min(92vw,400px)}
+.toast{display:flex;gap:12px;align-items:flex-start;border-radius:14px;padding:14px;animation:fade .3s ease-out}
+.toast-act{font-weight:600;color:var(--primary);font-size:12px;padding:2px 8px;border-radius:8px;border:1px solid color-mix(in srgb,var(--primary) 40%,transparent)}
+.toast-act:hover{background:color-mix(in srgb,var(--primary) 12%,transparent)}
+.hero{position:relative;overflow:hidden;border-radius:20px;padding:32px}
+.hero-glow{position:absolute;right:-80px;top:-96px;width:288px;height:288px;border-radius:50%;background:linear-gradient(135deg,rgba(129,140,248,.4),rgba(167,139,250,.3),rgba(125,211,252,.3));filter:blur(48px);pointer-events:none}
+.kpi-v{font-size:30px;font-weight:600;letter-spacing:-.02em;margin-top:12px}
+.doc-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;transition:background .15s}
+.doc-row:hover{background:var(--glass-subtle)}
+.cap{border-radius:16px;padding:16px;display:block}
+.cap svg{color:var(--primary);width:20px;height:20px}
+.chk{display:flex;gap:8px;align-items:flex-start;padding:6px;border-radius:8px;cursor:pointer}
+.chk:hover{background:var(--glass-subtle)}
+.demo-banner{font-size:12px;border-radius:12px;padding:8px 12px;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+</style>
+</head>
+<body>
+<div class="mesh" aria-hidden="true">
+  <div class="orb" style="left:10%;top:30%;width:288px;height:288px;background:rgba(129,140,248,.35)"></div>
+  <div class="orb" style="right:12%;top:55%;width:320px;height:320px;background:rgba(56,189,248,.3);animation-delay:-8s"></div>
+</div>
+
+<div class="shell">
+  <aside class="side glass" id="side"></aside>
+  <div class="scrim" id="scrim"></div>
+  <div class="main-col">
+    <header class="top">
+      <div class="topbar glass">
+        <button class="menu-btn" id="menuBtn" aria-label="Open menu"></button>
+        <div class="grow" style="max-width:420px">
+          <div class="b trunc" id="pageTitle">Dashboard</div>
+          <div class="xs muted trunc" id="pageDesc"></div>
+        </div>
+        <button class="search-btn glass-subtle" id="searchBtn"></button>
+        <a href="#/pipeline" class="health glass-subtle" id="health" title="RAG pipeline &amp; LLM status"></a>
+        <a href="#/documents?upload=1" class="btn btn-p btn-sm" style="height:36px" id="topUpload"></a>
+        <div class="theme glass-subtle" id="theme" role="radiogroup" aria-label="Theme"></div>
+      </div>
+    </header>
+    <main id="main"></main>
+  </div>
+</div>
+
+<div class="overlay" id="overlay"><div class="palette glass-strong" role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="pal-in"><span id="palIco"></span><input id="palInput" placeholder="Search documents, pages and actions…" autocomplete="off" /><kbd>ESC</kbd></div>
+  <div class="pal-list" id="palList"></div>
+</div></div>
+<div class="overlay" id="modal"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<input type="file" id="fileInput" multiple hidden accept=".pdf,.docx,.txt,.md,.csv,.json,.html,.htm,.log,.png,.jpg,.jpeg,.tif,.tiff,.pptx,.xlsx" />
+<input type="file" id="pipeFile" hidden accept="application/json,.json" />
+
+<script>
+/* =====================================================================
+   DocIntel — standalone build of the platform UI.
+   • Sample documents + your own uploads (PDF/DOCX/TXT/MD/HTML/CSV get real text extraction)
+   • A real in-browser RAG pipeline: chunking → BM25 + optional Ollama vectors → RRF → Ollama LLM
+   • Pipelines can be imported/exported as JSON
+   Data stays in this browser (localStorage); only the configured Ollama server is contacted.
+   ===================================================================== */
+
+// ------------------------------------------------------------- icons (lucide-style)
+const P = {
+  dashboard:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  files:'<path d="M15 2H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V6z"/><path d="M15 2v4h4"/><path d="M3 7v13a2 2 0 0 0 2 2h10"/>',
+  file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/>',
+  bot:'<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M12 8V4H8"/><path d="M2 14h2M20 14h2M9 13v2M15 13v2"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  shieldAlert:'<path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4M12 16h.01"/>',
+  shieldCheck:'<path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  alert:'<path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3"/><path d="M12 9v4M12 17h.01"/>',
+  octagon:'<path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9z"/><path d="M12 8v4M12 16h.01"/>',
+  workflow:'<rect x="3" y="3" width="8" height="8" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
+  flask:'<path d="M10 2v7.5L4.5 19a2 2 0 0 0 1.7 3h11.6a2 2 0 0 0 1.7-3L14 9.5V2"/><path d="M8.5 2h7M7 16h10"/>',
+  scroll:'<path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>',
+  activity:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/>',
+  sparkles:'<path d="M9.9 15.5A2 2 0 0 0 8.5 14l-6.1-1.6a.5.5 0 0 1 0-1L8.5 10A2 2 0 0 0 10 8.5l1.6-6.1a.5.5 0 0 1 1 0L14 8.5A2 2 0 0 0 15.5 10l6.1 1.6a.5.5 0 0 1 0 1L15.5 14a2 2 0 0 0-1.5 1.5l-1.6 6.1a.5.5 0 0 1-1 0z"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>',
+  moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9"/>',
+  monitor:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  chevL:'<path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/>', chevR:'<path d="m6 17 5-5-5-5M13 17l5-5-5-5"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>', check:'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  xc:'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>', info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>', loader:'<path d="M21 12a9 9 0 1 1-6.2-8.6"/>',
+  bug:'<path d="m8 2 1.9 1.9M14.1 3.9 16 2M9 7.1V6a3 3 0 1 1 6 0v1.1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6M12 20v-9M6.5 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M20.97 5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4"/>',
+  database:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
+  scan:'<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h8M7 12h10M7 16h6"/>',
+  send:'<path d="M14.5 21.7a.5.5 0 0 0 .9 0l6.5-19a.5.5 0 0 0-.6-.6l-19 6.5a.5.5 0 0 0 0 .9l7.9 3.2a2 2 0 0 1 1.1 1.1z"/><path d="m21.9 2.1-10.9 10.9"/>',
+  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>', refresh:'<path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M8 16H3v5"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>', trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/>',
+  zap:'<path d="M4 14a1 1 0 0 1-.8-1.6l9.9-10.2a.5.5 0 0 1 .9.5l-1.9 6A1 1 0 0 0 13 10h7a1 1 0 0 1 .8 1.6l-9.9 10.2a.5.5 0 0 1-.9-.5l1.9-6A1 1 0 0 0 11 14z"/>',
+  ext:'<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  finger:'<path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4M14 13.12c0 2.38 0 6.38-1 8.88M17.29 21.02c.12-.6.43-2.3.5-3.02M2 12a10 10 0 0 1 18-6M2 16h.01M21.8 16c.2-2 .131-5.354 0-6M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2M8.65 22c.21-.66.45-1.32.57-2M9 6.8a6 6 0 0 1 9 5.2v2"/>',
+  gavel:'<path d="m14 13-8.4 8.4a2.1 2.1 0 0 1-3-3L11 10M16 16l6-6M8 8l6-6M9 7l8 8M21 11l-8-8"/>',
+  arrow:'<path d="M5 12h14M12 5l7 7-7 7"/>', plus:'<path d="M5 12h14M12 5v14"/>', msg:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v6M9 10h6"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  inbox:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1"/>',
+  brain:'<path d="M12 5a3 3 0 1 0-6 .1 4 4 0 0 0-2.5 5.8 4 4 0 0 0 .6 6.6A4 4 0 1 0 12 18z"/><path d="M12 5a3 3 0 1 1 6 .1 4 4 0 0 1 2.5 5.8 4 4 0 0 1-.6 6.6A4 4 0 1 1 12 18z"/><path d="M12 5v13"/>',
+  server:'<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/>',
+  key:'<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>', hdd:'<path d="M22 12H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1M6 16h.01M10 16h.01"/>',
+  radar:'<path d="M19.07 4.93A10 10 0 0 0 6.99 3.34M4 6h.01M2.29 9.62A10 10 0 1 0 21.31 8.35M16.24 7.76A6 6 0 1 0 8.23 16.67M12 18h.01M17.99 11.66A6 6 0 0 1 15.77 16.67"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/>',
+  list:'<path d="M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13"/>', stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  scissors:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/>',
+  target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  braces:'<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>',
+  fileUp:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/>',
+  copy:'<rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  plug:'<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/>',
+  play:'<path d="m6 3 14 9-14 9z"/>', undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+};
+const I = (n, cls = "", style = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" style="${style}" aria-hidden="true">${P[n] || ""}</svg>`;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const title = (s) => (s ? String(s).replace(/[_.-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "—");
+const fmtDate = (d) => new Date(d).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const fmtBytes = (b) => { const u = ["B", "KB", "MB", "GB"]; let i = 0; while (b >= 1024 && i < 3) { b /= 1024; i++; } return `${b.toFixed(i ? 1 : 0)} ${u[i]}`; };
+const ago = (mins) => new Date(Date.now() - mins * 60000).toISOString();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const nowIso = () => new Date().toISOString();
+function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); }
+
+// ------------------------------------------------------------- persistence (per-browser)
+const STORE = {
+  get(k, d) { try { const v = localStorage.getItem("di-" + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("di-" + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem("di-" + k); } catch (e) {} },
+};
+
+// ------------------------------------------------------------- status palette (icon + label, never color alone)
+const RISK = {
+  low: { c: "var(--good)", i: "shieldCheck", l: "Low" },
+  medium: { c: "var(--warning)", i: "alert", l: "Medium" },
+  high: { c: "var(--serious)", i: "shieldAlert", l: "High" },
+  critical: { c: "var(--critical)", i: "octagon", l: "Critical" },
+};
+const RISK_ORDER = ["critical", "high", "medium", "low"];
+const PROCESSING = ["uploaded", "scanning", "parsing", "ocr", "indexing", "analyzing"];
+const pill = (icon, color, text, spin) => `<span class="pill">${I(icon, spin ? "spin" : "", `color:${color}`)}${text}</span>`;
+const riskPill = (lvl, score) => !lvl ? '<span class="xs muted">—</span>' : pill(RISK[lvl].i, RISK[lvl].c, `${RISK[lvl].l}${score != null ? ` <span class="muted num">${Math.round(score)}</span>` : ""}`);
+const statusPill = (s) => s === "completed" ? pill("check", "var(--good)", "Completed") : s === "failed" ? pill("xc", "var(--critical)", "Failed")
+  : s === "quarantined" ? pill("bug", "var(--critical)", "Quarantined") : s === "uploaded" ? pill("clock", "var(--muted)", "Queued") : pill("loader", "var(--primary)", s === "ocr" ? "OCR" : title(s), true);
+const REVIEW = { needs_review: ["clock", "var(--warning)"], approved: ["check", "var(--good)"], escalated: ["alert", "var(--critical)"], archived: ["check", "var(--muted)"] };
+const reviewPill = (s) => (!s || s === "none" || !REVIEW[s]) ? "" : pill(REVIEW[s][0], REVIEW[s][1], title(s));
+
+// ------------------------------------------------------------- sample data
+const ME = { username: "admin", roles: ["admin", "analyst", "viewer"] };
+const F = (source, category, title, severity, description, evidence, recommendation, regulation) => ({ source, category, title, severity, description, evidence, recommendation, regulation });
+
+const SAMPLE_DOCS = [
+  {
+    id: "d1", filename: "sample-contract.pdf", size: 48213, type: "contract", status: "completed", progress: 100, pages: 2, ocr: false, ocrConf: null,
+    risk: 71.4, level: "high", review: "needs_review", tags: ["contract", "msa", "high-risk", "saas"], created: ago(42), by: "analyst",
+    title: "Master Services Agreement — Acme Analytics / Globex", confidence: 0.97, lang: "en",
+    summary: {
+      exec: "A 24-month master services agreement between Acme Analytics Ltd. (Provider) and Globex Corporation (Customer), effective January 15, 2026, auto-renewing in 12-month terms unless 90 days' notice is given. Fees are USD 240,000 per year, invoiced quarterly with 45-day payment terms. The agreement contains uncapped Provider liability, liquidated damages and cross-border personal-data transfers that warrant legal review.",
+      points: ["Initial term 24 months; automatic 12-month renewals with 90-day opt-out notice", "Annual fee USD 240,000, invoiced quarterly, payable within 45 days", "Late payments accrue 1.5% interest per month", "Provider liability is explicitly not limited", "Liquidated damages of USD 5,000 per day for missed milestones", "Personal data may be transferred to subcontractors outside the EEA", "One-way indemnification from Customer to Provider", "Five-year post-termination confidentiality obligation"],
+      entities: { organizations: ["Acme Analytics Ltd.", "Globex Corporation"], people: ["Jane Doe", "John Smith"], dates: ["January 15, 2026"], amounts: ["USD 240,000", "USD 5,000", "1.5%"], locations: ["London", "San Francisco"] },
+      actions: ["Calendar the non-renewal notice deadline (90 days before term end)", "Negotiate a liability cap tied to 12 months of fees", "Execute a GDPR Data Processing Agreement with SCCs"],
+      sentiment: "neutral",
+    },
+    extracted: { schema: "ContractData", data: { title: "Master Services Agreement", parties: [{ name: "Acme Analytics Ltd.", role: "Provider" }, { name: "Globex Corporation", role: "Customer" }], effective_date: "2026-01-15", expiration_date: "2028-01-15", term: "24 months", renewal: "Automatic 12-month terms; 90 days written notice to opt out", termination: null, governing_law: null, payment_terms: "Quarterly in advance, net 45; 1.5%/month late interest", total_value: "USD 240,000 per year", confidentiality: true, liability_cap: "None (unlimited)", key_obligations: ["Provider delivers milestones or pays USD 5,000/day", "Customer indemnifies Provider for third-party claims", "Both parties protect Confidential Information for 5 years"] } },
+    risks: [
+      F("rule", "legal", "Unlimited or uncapped liability", "high", "Unlimited or uncapped liability", "3. Liability. Provider's liability shall not be limited for any claims arising under this Agreement.", "Negotiate a liability cap (e.g. 12 months of fees)."),
+      F("rule", "financial", "Liquidated damages / penalty clause", "high", "Liquidated damages / penalty clause", "Liquidated damages of USD 5,000 per day apply for missed delivery milestones.", "Quantify maximum exposure and compare with contract value."),
+      F("llm", "privacy", "Cross-border transfer without safeguards", "high", "Personal data of Customer employees may leave the EEA with no Standard Contractual Clauses or DPA referenced.", "Provider may transfer personal data of Customer employees to subcontractors located outside the EEA", "Add SCCs and a Data Processing Agreement before signature.", "GDPR"),
+      F("rule", "legal", "Automatic renewal clause", "medium", "Automatic renewal clause", "This Agreement shall automatically renew for successive 12-month terms unless either party gives 90 days written notice", "Confirm the notice period to opt out and calendar the renewal date."),
+      F("llm", "legal", "One-sided indemnification", "medium", "Only the Customer indemnifies; the Provider gives no reciprocal indemnity.", "Customer shall indemnify and hold harmless Provider against all third-party claims", "Make indemnities mutual and limited to third-party IP claims."),
+      F("rule", "legal", "No governing-law clause found", "medium", "No governing-law clause found", "", "Add a governing law and jurisdiction clause."),
+      F("presidio", "privacy", "PII detected: EMAIL_ADDRESS ×2", "low", "Presidio found 2 EMAIL_ADDRESS entities (max score 1.0).", "ja********le, jo**********le", "Redact before sharing externally.", "GDPR"),
+    ],
+    pii: [{ t: "PERSON", n: 2, s: 0.85, smp: ["Ja****oe", "Jo******th"] }, { t: "EMAIL_ADDRESS", n: 2, s: 1, smp: ["ja**********************le", "jo*******************le"] }, { t: "PHONE_NUMBER", n: 1, s: 0.75, smp: ["+1*********99"] }],
+    tables: [],
+    pageText: ["MASTER SERVICES AGREEMENT\n\nThis Master Services Agreement (\"Agreement\") is entered into on January 15, 2026 between Acme Analytics Ltd., 10 King Street, London (\"Provider\") and Globex Corporation, 200 Market Street, San Francisco (\"Customer\").\n\n1. Term. The initial term is 24 months from the Effective Date. This Agreement shall automatically renew for successive 12-month terms unless either party gives 90 days written notice of non-renewal.\n\n2. Fees and Payment. Customer shall pay USD 240,000 per year, invoiced quarterly in advance and payable within 45 days of invoice. Late payments accrue interest at 1.5% per month.\n\n3. Liability. Provider's liability shall not be limited for any claims arising under this Agreement. Liquidated damages of USD 5,000 per day apply for missed delivery milestones.", "4. Data Protection. Provider may transfer personal data of Customer employees to subcontractors located outside the EEA to perform the Services.\n\n5. Indemnification. Customer shall indemnify and hold harmless Provider against all third-party claims arising from Customer's use of the Services.\n\n6. Confidentiality. Each party shall protect the other's Confidential Information with at least reasonable care for five years after termination.\n\nSigned for Provider: Jane Doe, CEO\nSigned for Customer: John Smith, CFO"],
+  },
+  {
+    id: "d2", filename: "sample-scanned-invoice.png", size: 162400, type: "invoice", status: "completed", progress: 100, pages: 1, ocr: true, ocrConf: 0.962,
+    risk: 38.9, level: "medium", review: "needs_review", tags: ["invoice", "approval-required", "finance"], created: ago(39), by: "analyst",
+    title: "Invoice INV-2041 — Northwind Supplies", confidence: 0.99, lang: "en",
+    summary: { exec: "Invoice INV-2041 from Northwind Supplies Inc. to Globex Corporation dated 2026-11-03 for industrial sensors, installation and an annual support plan. The total due is USD 16,848.00 including 8% tax, payable by 2026-12-03 (Net 30) with a 2% monthly late fee.", points: ["Invoice INV-2041 dated 2026-11-03, due 2026-12-03", "12 industrial sensors at USD 950.00 each (USD 11,400.00)", "Installation USD 1,800.00; annual support USD 2,400.00", "Subtotal USD 15,600.00 + 8% tax USD 1,248.00", "Total due USD 16,848.00 — exceeds the 10,000 approval threshold"], entities: { organizations: ["Northwind Supplies Inc.", "Globex Corporation"], dates: ["2026-11-03", "2026-12-03"], amounts: ["USD 16,848.00", "USD 15,600.00", "USD 1,248.00"], locations: ["Seattle WA"] }, actions: ["Route to finance for approval (amount > 10,000)", "Schedule payment before 2026-12-03 to avoid the 2% late fee"], sentiment: "neutral" },
+    extracted: { schema: "InvoiceData", data: { invoice_number: "INV-2041", invoice_date: "2026-11-03", due_date: "2026-12-03", vendor_name: "Northwind Supplies Inc.", vendor_address: "45 Harbor Road, Seattle WA", customer_name: "Globex Corporation", currency: "USD", subtotal: 15600, tax: 1248, total: 16848, payment_terms: "Net 30, late fee 2% per month", line_items: [{ description: "Industrial sensors", quantity: 12, unit_price: 950, amount: 11400 }, { description: "Installation service", quantity: 1, unit_price: 1800, amount: 1800 }, { description: "Annual support plan", quantity: 1, unit_price: 2400, amount: 2400 }] } },
+    risks: [F("rule", "financial", "Late payment penalties / interest", "low", "Late payment penalties / interest", "Payment terms: Net 30. Late fee 2% per month.", "Ensure payment SLAs are tracked to avoid penalties."), F("llm", "financial", "High-value invoice requires approval", "medium", "Total exceeds the 10,000 USD approval threshold.", "TOTAL DUE (USD) 16,848.00", "Obtain budget-owner approval before payment.")],
+    pii: [], tables: [{ page: 1, columns: ["Description", "Qty", "Unit", "Amount"], rows: [["Industrial sensors", "12", "950.00", "11,400.00"], ["Installation service", "1", "1,800.00", "1,800.00"], ["Annual support plan", "1", "2,400.00", "2,400.00"]] }],
+    pageText: ["INVOICE #INV-2041\nDate: 2026-11-03 Due: 2026-12-03\nFrom: Northwind Supplies Inc.\n45 Harbor Road, Seattle WA\nBill to: Globex Corporation\nDescription Qty Unit Amount\nIndustrial sensors 12 950.00 11,400.00\nInstallation service 1 1,800.00 1,800.00\nAnnual support plan 1 2,400.00 2,400.00\nSubtotal 15,600.00\nTax (8%) 1,248.00\nTOTAL DUE (USD) 16,848.00\nPayment terms: Net 30. Late fee 2% per month."],
+  },
+  {
+    id: "d3", filename: "vendor-dpa-initech.pdf", size: 312400, type: "contract", status: "completed", progress: 100, pages: 9, ocr: false, ocrConf: null,
+    risk: 64.2, level: "high", review: "escalated", tags: ["dpa", "gdpr", "high-risk"], created: ago(60 * 26), by: "admin", title: "Data Processing Agreement — Initech", confidence: 0.94, lang: "en",
+    summary: { exec: "A GDPR Data Processing Agreement under which Initech processes customer support data. Sub-processors may be appointed with notice only and breach notification is set at 96 hours, longer than the 72 hours the controller needs to meet Article 33.", points: ["Initech acts as processor for support-ticket data", "Breach notification within 96 hours", "Sub-processors may be added with 14 days notice, no objection right", "Data retained for 7 years after termination"], entities: { organizations: ["Initech", "Globex Corporation"], dates: ["2026-03-01"] }, actions: ["Reduce breach notification to ≤ 48 hours", "Add an objection right for new sub-processors"], sentiment: "neutral" },
+    extracted: { schema: "ContractData", data: { title: "Data Processing Agreement", parties: [{ name: "Initech", role: "Processor" }, { name: "Globex Corporation", role: "Controller" }], effective_date: "2026-03-01", governing_law: "Ireland", confidentiality: true, key_obligations: ["Notify breaches within 96 hours", "Delete data 7 years after termination"] } },
+    risks: [F("llm", "compliance", "Breach notification exceeds 72 hours", "high", "A 96-hour processor notice prevents the controller from meeting Article 33's 72-hour deadline.", "Processor shall notify Controller of a Personal Data Breach within ninety-six (96) hours", "Require notification within 24–48 hours.", "GDPR"), F("llm", "privacy", "No objection right for sub-processors", "medium", "Controller cannot object to new sub-processors.", "Processor may engage additional Sub-processors upon fourteen (14) days notice", "Add an objection and termination right.", "GDPR"), F("rule", "privacy", "Cross-border personal data transfer", "high", "Cross-border personal data transfer", "transfer of personal data to third countries under Standard Contractual Clauses", "Confirm SCCs / adequacy decision and a DPA are in place.", "GDPR")],
+    pii: [{ t: "PERSON", n: 3, s: 0.85, smp: ["Mi*****ns", "Pe****bb", "Sa*****ks"] }], tables: [], pageText: ["DATA PROCESSING AGREEMENT\nProcessor shall notify Controller of a Personal Data Breach within ninety-six (96) hours of becoming aware of it.\nProcessor may engage additional Sub-processors upon fourteen (14) days notice.\nAny transfer of personal data to third countries under Standard Contractual Clauses ..."],
+  },
+  {
+    id: "d4", filename: "claim-form-scan.jpg", size: 934000, type: "medical_record", status: "completed", progress: 100, pages: 1, ocr: true, ocrConf: 0.913,
+    risk: 82.6, level: "critical", review: "needs_review", tags: ["contains-pii", "high-risk", "health"], created: ago(60 * 5), by: "analyst", title: "Insurance claim form (scanned)", confidence: 0.88, lang: "en",
+    summary: { exec: "A scanned medical insurance claim containing a patient's diagnosis, policy number and a full payment card number. The document holds protected health information and cardholder data and must be restricted and redacted.", points: ["Patient diagnosis and treatment codes present", "Full payment card number with expiry written on the form", "Policy and member IDs included"], entities: { people: ["M. Rivera"], dates: ["2026-10-18"] }, actions: ["Redact the card number immediately", "Restrict access to the claims team"], sentiment: "neutral" },
+    extracted: { schema: "GenericData", data: { title: "Medical claim form", date: "2026-10-18", reference_numbers: ["POL-88231", "MBR-0042"], amounts: ["USD 1,240.00"], key_values: [{ key: "Provider", value: "Lakeside Clinic" }, { key: "Claim type", value: "Outpatient" }] } },
+    risks: [F("rule", "security", "Payment card data present", "critical", "Payment card data present", "Card no. 4111 **** **** 1111 exp 09/28", "Remove or tokenize card numbers; documents must not store PAN.", "PCI-DSS"), F("rule", "privacy", "Protected health information referenced", "high", "Protected health information referenced", "Diagnosis: J20.9 acute bronchitis", "Restrict access and confirm a BAA exists with processors.", "HIPAA"), F("presidio", "privacy", "PII detected: CREDIT_CARD ×1", "high", "Presidio found 1 CREDIT_CARD entity.", "41**************11", "Redact before sharing externally.", "GDPR")],
+    pii: [{ t: "CREDIT_CARD", n: 1, s: 1, smp: ["41**************11"] }, { t: "PERSON", n: 1, s: 0.85, smp: ["M.****ra"] }, { t: "DATE_TIME", n: 2, s: 0.85, smp: ["20****18", "09**8"] }], tables: [], pageText: ["CLAIM FORM\nPatient: M. Rivera   Policy: POL-88231   Member: MBR-0042\nDiagnosis: J20.9 acute bronchitis\nProvider: Lakeside Clinic   Date of service: 2026-10-18\nAmount: USD 1,240.00\nCard no. 4111 **** **** 1111 exp 09/28 (redacted copy)"],
+  },
+  { id: "d5", filename: "q3-financials.xlsx", size: 88213, type: "financial_statement", status: "completed", progress: 100, pages: 1, ocr: false, risk: 22.3, level: "medium", review: "none", tags: ["finance", "quarterly"], created: ago(60 * 30), by: "analyst", title: "Q3 2026 financial statements", confidence: 0.96, lang: "en", summary: { exec: "Q3 2026 revenue of USD 18.4M (+12% QoQ) with operating margin of 14.2%. Receivables over 90 days grew to USD 1.1M.", points: ["Revenue USD 18.4M (+12% QoQ)", "Operating margin 14.2%", "Receivables > 90 days USD 1.1M"], entities: { amounts: ["USD 18.4M", "USD 1.1M"] }, actions: ["Review aged receivables"], sentiment: "positive" }, extracted: { schema: "GenericData", data: { title: "Q3 2026 Financial Statements", amounts: ["18.4M", "2.6M", "1.1M"], key_values: [{ key: "Revenue", value: "USD 18.4M" }, { key: "Operating margin", value: "14.2%" }] } }, risks: [F("llm", "financial", "Growing aged receivables", "medium", "Receivables over 90 days grew 40% QoQ.", "AR > 90 days: 1,104,220", "Tighten collections and review credit limits.")], pii: [], tables: [{ page: 1, columns: ["Metric", "Q2", "Q3"], rows: [["Revenue", "16.4M", "18.4M"], ["Operating income", "2.2M", "2.6M"], ["AR > 90 days", "0.79M", "1.10M"]] }], pageText: ["Q3 2026 financial statements. Revenue grew to 18.4M from 16.4M in Q2. Operating income was 2.6M, an operating margin of 14.2%. Accounts receivable older than 90 days rose to 1.10M from 0.79M."] },
+  { id: "d6", filename: "employee-handbook-2026.pdf", size: 1203300, type: "policy", status: "completed", progress: 100, pages: 42, ocr: false, risk: 8.0, level: "low", review: "approved", tags: ["hr", "policy"], created: ago(60 * 52), by: "admin", title: "Employee Handbook 2026", confidence: 0.98, lang: "en", summary: { exec: "The 2026 employee handbook covering conduct, leave, remote work and data-protection responsibilities.", points: ["25 days annual leave", "Hybrid work: 2 office days/week", "Mandatory annual security training"], entities: { organizations: ["Globex Corporation"] }, actions: [], sentiment: "positive" }, extracted: { schema: "GenericData", data: { title: "Employee Handbook 2026", organization: "Globex Corporation", key_values: [{ key: "Annual leave", value: "25 days" }, { key: "Office days", value: "2 per week" }] } }, risks: [F("rule", "compliance", "Document marked confidential", "low", "Document marked confidential", "Confidential Information of Globex", "Apply the matching data-classification label.")], pii: [], tables: [], pageText: ["EMPLOYEE HANDBOOK 2026\nAnnual leave: employees receive 25 days of paid annual leave. Hybrid work: two office days per week. All staff complete security and data-protection training annually."] },
+  { id: "d7", filename: "resume-priya-sharma.pdf", size: 142000, type: "resume", status: "completed", progress: 100, pages: 2, ocr: false, risk: 12.5, level: "low", review: "none", tags: ["resume", "hiring"], created: ago(60 * 70), by: "analyst", title: "Résumé — Priya Sharma, Data Engineer", confidence: 0.99, lang: "en", summary: { exec: "Data engineer with 7 years of experience in Python, Spark and cloud data platforms.", points: ["7 years experience", "Python, Spark, Airflow, AWS", "MSc Computer Science"], entities: { people: ["Priya Sharma"] }, actions: [], sentiment: "positive" }, extracted: { schema: "ResumeData", data: { name: "Priya Sharma", email: "p****@example.com", location: "Austin, TX", headline: "Senior Data Engineer", years_experience: 7, skills: ["Python", "Spark", "Airflow", "AWS", "SQL"], education: [{ degree: "MSc Computer Science", school: "UT Austin" }] } }, risks: [F("presidio", "privacy", "PII detected: PHONE_NUMBER ×1", "low", "Candidate contact details present.", "+1*********12", "Restrict to the hiring team.", "GDPR")], pii: [{ t: "EMAIL_ADDRESS", n: 1, s: 1, smp: ["pr**************om"] }, { t: "PHONE_NUMBER", n: 1, s: 0.75, smp: ["+1*********12"] }], tables: [], pageText: ["PRIYA SHARMA — Senior Data Engineer\nSeven years building data platforms with Python, Spark, Airflow and AWS. MSc Computer Science, UT Austin."] },
+  { id: "d8", filename: "board-minutes-oct.docx", size: 61200, type: "report", status: "analyzing", progress: 78, pages: 1, ocr: false, risk: null, level: null, review: "none", tags: [], created: ago(2), by: "admin", title: null, summary: null, extracted: null, risks: [], pii: [], tables: [], pageText: ["Minutes of the board meeting, October 2026. The board approved the FY27 budget and adopted a new data-retention policy requiring deletion of customer data seven years after contract end. The next meeting is scheduled for January 2027."] },
+];
+SAMPLE_DOCS.forEach((d) => (d.indexed = true));
+
+const RULES = [
+  { id: "r1", name: "Escalate high-risk documents", desc: "Flag documents with high/critical risk for review and notify n8n.", enabled: true, trigger: "document.analyzed", match: "all", conds: [["risk_level", "in", "high, critical"]], actions: [["set_review_status", "needs_review"], ["add_tag", "high-risk"], ["webhook_n8n", "docintel-events"]] },
+  { id: "r2", name: "Large invoice approval", desc: "Invoices above 10,000 require approval.", enabled: true, trigger: "document.analyzed", match: "all", conds: [["doc_type", "eq", "invoice"], ["extracted.data.total", "gt", "10000"]], actions: [["add_tag", "approval-required"], ["set_review_status", "needs_review"]] },
+  { id: "r3", name: "Redact sensitive PII", desc: "Produce a redacted copy when SSNs or card numbers are found.", enabled: true, trigger: "document.analyzed", match: "any", conds: [["pii_types", "contains", "US_SSN"], ["pii_types", "contains", "CREDIT_CARD"]], actions: [["redact_pii", ""], ["add_tag", "contains-pii"]] },
+];
+const RUNS = [
+  { rule: "Escalate high-risk documents", doc: "d1", status: "success", actions: ["set_review_status", "add_tag", "webhook_n8n"], at: ago(38) },
+  { rule: "Large invoice approval", doc: "d2", status: "success", actions: ["add_tag", "set_review_status"], at: ago(35) },
+  { rule: "Redact sensitive PII", doc: "d4", status: "success", actions: ["redact_pii", "add_tag"], at: ago(60 * 5 - 3) },
+  { rule: "Escalate high-risk documents", doc: "d4", status: "success", actions: ["set_review_status", "add_tag", "webhook_n8n"], at: ago(60 * 5 - 3) },
+  { rule: "n8n callback", doc: "d3", status: "success", actions: ["escalated"], at: ago(60 * 25) },
+];
+const AUDIT = [
+  ["analyst", "document.upload", "d1", { filename: "sample-contract.pdf", source: "upload" }, 42], ["analyst", "document.upload", "d2", { filename: "sample-scanned-invoice.png", source: "upload" }, 39],
+  ["admin", "document.review", "d6", { review_status: "approved" }, 60 * 50], ["service", "workflow.callback", "d3", { action: "escalated", note: "Escalated to legal review by n8n" }, 60 * 25],
+  ["admin", "workflow.update", "r2", { name: "Large invoice approval" }, 60 * 80], ["analyst", "document.extract", "d2", { fields: ["po_number", "cost_center"] }, 30],
+  ["admin", "eval.start", "e1", null, 60 * 20], ["viewer", "document.download", "d6", null, 60 * 3], ["admin", "document.upload", "d8", { filename: "board-minutes-oct.docx", source: "upload" }, 2],
+].map(([u, a, r, det, m]) => ({ u, a, r, det, at: ago(m) }));
+const audit = (a, r, det) => AUDIT.unshift({ u: ME.username, a, r, det, at: nowIso() });
+const EVALS = [{ id: "e1", status: "completed", docs: 3, at: ago(60 * 20), metrics: { ragas_faithfulness: 0.912, ragas_answer_relevancy: 0.874, ragas_llm_context_precision_with_reference: 0.833, ragas_context_recall: 0.861, deepeval_answer_relevancy: 0.9, deepeval_faithfulness: 0.93, deepeval_contextual_relevancy: 0.78, samples: 5 }, samples: [{ q: "What is the annual fee under the Master Services Agreement?", ref: "USD 240,000 per year", a: "The Customer pays USD 240,000 per year, invoiced quarterly in advance [1].", sc: { faithfulness: 1, answer_relevancy: 0.94 } }, { q: "Within how many hours must Initech report a personal-data breach?", ref: "96 hours", a: "Initech must notify the controller within 96 hours [1].", sc: { faithfulness: 1, answer_relevancy: 0.91 } }] }];
+
+// Documents = your persisted uploads + samples you haven't deleted
+const deletedSamples = new Set(STORE.get("deleted", []));
+const DOCS = [...STORE.get("userdocs", []).map((d) => ({ ...d, user: true })), ...SAMPLE_DOCS.filter((d) => !deletedSamples.has(d.id))];
+const byId = (id) => DOCS.find((d) => d.id === id);
+function persist() {
+  STORE.set("deleted", [...deletedSamples]);
+  const users = DOCS.filter((d) => d.user && !PROCESSING.includes(d.status)).map(({ _blob, ...rest }) => rest);
+  if (!STORE.set("userdocs", users)) toast("error", "Browser storage is full", "Your newest documents won't be kept after a reload. Delete some to free space.");
+}
+
+// ------------------------------------------------------------- state
+const state = {
+  collapsed: STORE.get("collapsed", false), docFilter: { q: "", type: "", level: "", status: "" }, selected: new Set(),
+  chat: { scope: [], msgs: [], busy: false }, docTab: "summary", docChat: {}, search: { q: null }, aiSum: {},
+  ollama: { status: "unknown" },
+};
+function toast(kind, t, d, action) {
+  const ic = { success: ["check", "var(--good)"], error: ["xc", "var(--critical)"], info: ["info", "var(--primary)"] }[kind];
+  const el = document.createElement("div");
+  el.className = "toast glass-strong";
+  el.innerHTML = `${I(ic[0], "", `color:${ic[1]};margin-top:2px`)}<div class="grow"><div class="b sm">${esc(t)}</div>${d ? `<div class="xs muted" style="margin-top:2px">${esc(d)}</div>` : ""}</div>${action ? `<button class="toast-act" data-ta>${I("undo", "", "width:12px;height:12px;vertical-align:-2px")} ${esc(action.label)}</button>` : ""}<button aria-label="Dismiss" class="muted" data-tx>${I("x")}</button>`;
+  el.querySelector("[data-tx]").onclick = () => el.remove();
+  if (action) el.querySelector("[data-ta]").onclick = () => { el.remove(); action.fn(); };
+  document.getElementById("toasts").appendChild(el);
+  setTimeout(() => el.remove(), action ? 9000 : 4500);
+}
+const stats = () => {
+  const c = (k) => DOCS.reduce((m, d) => { const v = d[k] || "unknown"; m[v] = (m[v] || 0) + 1; return m; }, {});
+  return { total: DOCS.length, pages: DOCS.reduce((n, d) => n + (d.pages || 0), 0), ocr: DOCS.filter((d) => d.ocr).length, review: DOCS.filter((d) => d.review === "needs_review").length, byType: c("type"), byLevel: c("level"), byStatus: c("status") };
+};
+
+// ------------------------------------------------------------- confirm dialog
+function confirmDialog({ heading, body, confirm = "Delete", danger = true, icon = "trash" }) {
+  return new Promise((resolve) => {
+    const ov = document.getElementById("modal");
+    ov.innerHTML = `<div class="modal glass-strong" role="alertdialog" aria-modal="true" aria-labelledby="mT" aria-describedby="mB">
+      <div class="row" style="gap:14px;align-items:flex-start"><span class="ico-box" style="${danger ? "background:color-mix(in srgb,var(--critical) 14%,transparent);color:var(--critical)" : ""}">${I(icon)}</span>
+      <div class="grow"><div class="b" id="mT" style="font-size:16px">${heading}</div><div id="mB" class="sm muted" style="margin-top:6px;line-height:1.55">${body}</div></div></div>
+      <div class="row" style="justify-content:flex-end;margin-top:22px"><button class="btn btn-s" data-m="0">Cancel</button><button class="btn ${danger ? "btn-d" : "btn-p"}" data-m="1">${confirm}</button></div></div>`;
+    ov.classList.add("on");
+    const done = (v) => { ov.classList.remove("on"); ov.innerHTML = ""; document.removeEventListener("keydown", onKey, true); resolve(v); };
+    const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(false); } };
+    document.addEventListener("keydown", onKey, true);
+    ov.onclick = (e) => { const b = e.target.closest("[data-m]"); if (b) done(b.dataset.m === "1"); else if (e.target === ov) done(false); };
+    setTimeout(() => ov.querySelector('[data-m="0"]').focus(), 10);
+  });
+}
+
+// ------------------------------------------------------------- document deletion (row, bulk, detail) with undo
+async function deleteFlow(ids) {
+  const docs = ids.map(byId).filter(Boolean);
+  if (!docs.length) return;
+  const busy = docs.filter((d) => PROCESSING.includes(d.status));
+  const list = docs.slice(0, 5).map((d) => `<li class="trunc">${esc(d.filename)}</li>`).join("") + (docs.length > 5 ? `<li>…and ${docs.length - 5} more</li>` : "");
+  const ok = await confirmDialog({
+    heading: docs.length === 1 ? "Delete this document?" : `Delete ${docs.length} documents?`,
+    body: `<ul style="margin:0 0 10px 18px;color:var(--fg)">${list}</ul>This removes the file, its chunks and search-index entries (keyword and vector), its analysis and any chat scope that uses it.${busy.length ? ` <b>${busy.length} still processing</b> will be stopped.` : ""} You can undo for a few seconds afterwards.`,
+    confirm: docs.length === 1 ? "Delete document" : `Delete ${docs.length} documents`,
+  });
+  if (ok) removeDocs(docs);
+}
+function removeDocs(docs) {
+  const ids = new Set(docs.map((d) => d.id));
+  const positions = docs.map((d) => [d, DOCS.indexOf(d)]);
+  docs.forEach((d) => { d.cancelled = true; DOCS.splice(DOCS.indexOf(d), 1); if (!d.user) deletedSamples.add(d.id); audit("document.delete", d.id, { filename: d.filename }); });
+  state.chat.scope = state.chat.scope.filter((x) => !ids.has(x));
+  ids.forEach((id) => { state.selected.delete(id); delete state.docChat[id]; });
+  rebuildIndex();
+  persist();
+  const onDetail = route().path.startsWith("/documents/") && ids.has(route().path.split("/")[2]);
+  if (onDetail) location.hash = "#/documents"; else render();
+  toast("success", docs.length === 1 ? `Deleted ${docs[0].filename}` : `Deleted ${docs.length} documents`, "Removed from storage, the search index and analysis.", {
+    label: "Undo",
+    fn: () => {
+      positions.sort((a, b) => a[1] - b[1]).forEach(([d, i]) => { d.cancelled = false; if (PROCESSING.includes(d.status)) { d.status = "failed"; d.error = "Processing was stopped by a delete. Upload the file again."; } DOCS.splice(Math.min(i, DOCS.length), 0, d); deletedSamples.delete(d.id); audit("document.restore", d.id, { filename: d.filename }); });
+      rebuildIndex(); persist(); render();
+      toast("info", docs.length === 1 ? "Document restored" : `${docs.length} documents restored`);
+    },
+  });
+}
+
+// =============================================================== RAG PIPELINE
+const DEFAULT_SYSTEM = "You are DocIntel, an assistant that answers questions about the user's documents.\nRules:\n- Answer ONLY from the numbered context passages. If the answer is not in them, say you could not find it in the documents.\n- Cite every factual statement with its passage number in square brackets, e.g. [1] or [2][3].\n- Keep figures, names and dates exactly as written.\n- Be concise; use short bullet points when they help.";
+const DEFAULT_PIPELINE = {
+  name: "Hybrid RAG (default)", version: 1, description: "BM25 + vector retrieval fused with RRF, answered by a local Ollama model.",
+  chunking: { strategy: "recursive", size: 800, overlap: 120 },
+  retrieval: { mode: "hybrid", topK: 4, rrfK: 60, minRelative: 0.35 },
+  embedding: { provider: "ollama", model: "nomic-embed-text" },
+  generation: { provider: "ollama", baseUrl: "http://127.0.0.1:11434", model: "qwen3:8b", temperature: 0.1, maxTokens: 700, contextWindow: 4096, disableThinking: true, systemPrompt: DEFAULT_SYSTEM },
+};
+const PRESETS = {
+  hybrid: DEFAULT_PIPELINE,
+  keyword: { ...DEFAULT_PIPELINE, name: "Fast keyword (BM25)", description: "No embedding model needed: BM25 retrieval, answered by the local LLM.", chunking: { strategy: "recursive", size: 600, overlap: 80 }, retrieval: { ...DEFAULT_PIPELINE.retrieval, mode: "keyword", topK: 4 }, embedding: { provider: "none", model: "nomic-embed-text" } },
+  extractive: { ...DEFAULT_PIPELINE, name: "Extractive only (no LLM)", description: "Fully offline: BM25 retrieval and quoted answers, no model calls at all.", retrieval: { ...DEFAULT_PIPELINE.retrieval, mode: "keyword" }, embedding: { provider: "none", model: "nomic-embed-text" }, generation: { ...DEFAULT_PIPELINE.generation, provider: "extractive" } },
+  long: { ...DEFAULT_PIPELINE, name: "Long-context", description: "Bigger chunks and more passages for long reports; needs more RAM.", chunking: { strategy: "recursive", size: 1400, overlap: 200 }, retrieval: { ...DEFAULT_PIPELINE.retrieval, topK: 6 }, generation: { ...DEFAULT_PIPELINE.generation, maxTokens: 1200, contextWindow: 16384 } },
+};
+const isLocalUrl = (u) => { try { const h = new URL(u).hostname; return ["localhost", "127.0.0.1", "::1", "[::1]", "0.0.0.0"].includes(h) || h.endsWith(".localhost"); } catch (e) { return false; } };
+
+function validatePipeline(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("A pipeline must be a JSON object.");
+  if (!["chunking", "retrieval", "embedding", "generation"].some((k) => k in raw)) throw new Error("This doesn't look like a DocIntel pipeline (expected chunking, retrieval, embedding and generation sections).");
+  const num = (v, d, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+  const str = (v, d, max = 200) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : d);
+  const pick = (v, opts, d) => (opts.includes(v) ? v : d);
+  const D = DEFAULT_PIPELINE, c = raw.chunking || {}, r = raw.retrieval || {}, e = raw.embedding || {}, g = raw.generation || {};
+  const size = Math.round(num(c.size, D.chunking.size, 200, 4000));
+  let url;
+  try { url = new URL(str(g.baseUrl, D.generation.baseUrl, 300)); } catch (err) { throw new Error("generation.baseUrl is not a valid URL."); }
+  if (!/^https?:$/.test(url.protocol)) throw new Error("generation.baseUrl must use http or https.");
+  return {
+    name: str(raw.name, "Imported pipeline", 80), version: 1, description: str(raw.description, "", 300),
+    chunking: { strategy: pick(c.strategy, ["recursive", "fixed"], "recursive"), size, overlap: Math.round(num(c.overlap, D.chunking.overlap, 0, Math.floor(size / 2))) },
+    retrieval: { mode: pick(r.mode, ["hybrid", "keyword", "semantic"], "hybrid"), topK: Math.round(num(r.topK, 4, 1, 12)), rrfK: Math.round(num(r.rrfK, 60, 1, 200)), minRelative: num(r.minRelative, 0.35, 0, 1) },
+    embedding: { provider: pick(e.provider, ["ollama", "none"], "ollama"), model: str(e.model, D.embedding.model, 100) },
+    generation: { provider: pick(g.provider, ["ollama", "extractive"], "ollama"), baseUrl: url.origin, model: str(g.model, D.generation.model, 100), temperature: num(g.temperature, 0.1, 0, 1.5), maxTokens: Math.round(num(g.maxTokens, 700, 32, 4096)), contextWindow: Math.round(num(g.contextWindow, 8192, 1024, 131072)), disableThinking: g.disableThinking !== false, systemPrompt: str(g.systemPrompt, D.generation.systemPrompt, 4000) },
+  };
+}
+let PIPE;
+try { PIPE = validatePipeline(STORE.get("pipeline", DEFAULT_PIPELINE)); } catch (e) { PIPE = validatePipeline(DEFAULT_PIPELINE); }
+
+// ---- index (chunks + BM25 statistics + vector cache)
+const RAG = { chunks: [], df: new Map(), avgdl: 0, vectors: new Map(), embed: { state: "idle" }, embedPromise: null };
+const STOP = new Set("the a an of to and or in on for is are was were be been what which who whom how when where why does do did with by this that these those any there it its as at from into than then also can will shall may not no yes if but our your their his her they them we you i me my about over under after before such each per via".split(" "));
+const stem = (w) => (w.length > 4 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
+const tokenize = (s) => s.toLowerCase().replace(/(\d),(?=\d)/g, "$1").replace(/[^a-z0-9%$.\s-]/g, " ").split(/[\s-]+/).map((w) => w.replace(/^\.+|\.+$/g, "")).filter((w) => w.length > 1 && !STOP.has(w)).map(stem);
+
+function chunkText(text, { strategy, size, overlap }) {
+  const clean = String(text || "").replace(/[ \t]+/g, " ").trim();
+  if (!clean) return [];
+  if (strategy === "fixed") {
+    const out = [];
+    for (let i = 0; i < clean.length; i += Math.max(1, size - overlap)) { out.push(clean.slice(i, i + size)); if (i + size >= clean.length) break; }
+    return out;
+  }
+  // recursive: paragraphs → sentences/lines → hard split, then pack up to `size` with overlap
+  const pieces = [];
+  for (const para of clean.split(/\n\s*\n/)) {
+    if (para.length <= size) { pieces.push(para); continue; }
+    for (const s of para.split(/(?<=[.!?])\s+|\n/)) {
+      if (s.length <= size) pieces.push(s);
+      else for (let i = 0; i < s.length; i += size) pieces.push(s.slice(i, i + size));
+    }
+  }
+  const out = [];
+  let cur = "";
+  for (const p of pieces) {
+    if (cur && cur.length + p.length + 1 > size) {
+      out.push(cur.trim());
+      const tail = overlap ? cur.slice(-overlap).replace(/^\S*\s/, "") : "";
+      cur = tail ? `${tail}\n${p}` : p;
+    } else cur = cur ? `${cur}\n${p}` : p;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+function rebuildIndex() {
+  const chunks = [];
+  for (const d of DOCS) {
+    if (!d.indexed || d.cancelled) continue;
+    (d.pageText || []).forEach((t, pi) => chunkText(t, PIPE.chunking).forEach((text, ci) => chunks.push({ id: `${d.id}:${pi + 1}:${ci}`, doc: d.id, filename: d.filename, page: pi + 1, text, h: fnv(text) })));
+  }
+  const df = new Map();
+  let total = 0;
+  for (const c of chunks) {
+    const toks = tokenize(c.text);
+    c.len = toks.length; total += toks.length; c.tf = new Map();
+    toks.forEach((t) => c.tf.set(t, (c.tf.get(t) || 0) + 1));
+    for (const t of c.tf.keys()) df.set(t, (df.get(t) || 0) + 1);
+  }
+  RAG.chunks = chunks; RAG.df = df; RAG.avgdl = chunks.length ? total / chunks.length : 0;
+  const live = new Map(chunks.map((c) => [c.id, c.h]));
+  for (const [k, v] of [...RAG.vectors]) if (live.get(k) !== v.h) RAG.vectors.delete(k);
+  if (RAG.embed.state === "ready" && chunks.some((c) => !RAG.vectors.has(c.id))) RAG.embed = { state: "stale" };
+  updatePipeStatus();
+}
+function bm25(query, scope, n = 20) {
+  const q = [...new Set(tokenize(query))], N = RAG.chunks.length;
+  if (!q.length || !N) return [];
+  const k1 = 1.5, b = 0.75, out = [];
+  for (const c of RAG.chunks) {
+    if (scope && !scope.has(c.doc)) continue;
+    let s = 0;
+    for (const t of q) {
+      const tf = c.tf.get(t);
+      if (!tf) continue;
+      const df = RAG.df.get(t) || 0, idf = Math.log(1 + (N - df + 0.5) / (df + 0.5));
+      s += (idf * (tf * (k1 + 1))) / (tf + k1 * (1 - b + (b * c.len) / (RAG.avgdl || 1)));
+    }
+    if (s > 0) out.push({ chunk: c, score: s });
+  }
+  return out.sort((a, b2) => b2.score - a.score).slice(0, n);
+}
+const normalize = (v) => { const n = Math.hypot(...v) || 1; return v.map((x) => x / n); };
+const dot = (a, b) => (a && b ? a.reduce((s, x, i) => s + x * b[i], 0) : NaN);
+
+// ---- Ollama client (local LLM + embeddings)
+const base = () => PIPE.generation.baseUrl.replace(/\/+$/, "");
+const modelMatch = (have, want) => (want.includes(":") ? have === want : have.split(":")[0] === want);
+async function checkOllama() {
+  state.ollama = { status: "checking" }; renderTop(); updatePipeStatus();
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 5000);
+  try {
+    const r = await fetch(base() + "/api/tags", { signal: ctl.signal });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const models = ((await r.json()).models || []).map((m) => m.name);
+    state.ollama = { status: "ok", models, hasModel: models.some((m) => modelMatch(m, PIPE.generation.model)), hasEmbed: models.some((m) => modelMatch(m, PIPE.embedding.model)) };
+  } catch (e) {
+    state.ollama = { status: "error", error: e.name === "AbortError" ? "timed out" : e.message, fileBlocked: location.protocol === "file:" };
+  } finally { clearTimeout(timer); }
+  renderTop(); updatePipeStatus();
+  return state.ollama.status === "ok";
+}
+async function ollamaEmbed(texts) {
+  const r = await fetch(base() + "/api/embed", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: PIPE.embedding.model, input: texts }) });
+  if (!r.ok) throw new Error(`embedding HTTP ${r.status}: ${(await r.text()).slice(0, 160)}`);
+  const j = await r.json();
+  if (!j.embeddings || j.embeddings.length !== texts.length) throw new Error("unexpected embedding response");
+  return j.embeddings;
+}
+const stripThink = (s) => s.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/, "").replace(/^\s+/, "");
+async function ollamaChat(messages, signal, onText, overrides = {}) {
+  const G = PIPE.generation;
+  const body = { model: G.model, messages, stream: true, keep_alive: "10m", options: { temperature: G.temperature, num_predict: overrides.maxTokens || G.maxTokens, num_ctx: G.contextWindow } };
+  if (G.disableThinking) body.think = false;
+  const post = () => fetch(base() + "/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+  let r = await post();
+  if (!r.ok) {
+    const txt = await r.text().catch(() => "");
+    if ("think" in body && /think/i.test(txt)) { delete body.think; r = await post(); }
+    else throw new Error(`Ollama HTTP ${r.status}: ${txt.slice(0, 200)}`);
+    if (!r.ok) throw new Error(`Ollama HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  }
+  const reader = r.body.getReader(), dec = new TextDecoder();
+  let buf = "", raw = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line) continue;
+      const j = JSON.parse(line);
+      if (j.error) throw new Error(j.error);
+      if (j.message && j.message.content) { raw += j.message.content; onText && onText(raw); }
+      if (j.done) return raw;
+    }
+  }
+  return raw;
+}
+function llmErr(e) {
+  if (e instanceof TypeError) return location.protocol === "file:" ? "your browser blocked the request from a file:// page; see RAG Pipeline for the fix" : `the connection to Ollama at ${base()} failed or dropped; if the model was loading, ask again`;
+  return e.message;
+}
+
+// ---- embeddings build (shared promise so concurrent callers wait for one build)
+function ensureEmbeddings() {
+  if (!RAG.embedPromise) RAG.embedPromise = buildEmbeddings().finally(() => { RAG.embedPromise = null; });
+  return RAG.embedPromise;
+}
+async function buildEmbeddings() {
+  const E = PIPE.embedding;
+  if (E.provider !== "ollama") { RAG.embed = { state: "off" }; updatePipeStatus(); return false; }
+  if (state.ollama.status !== "ok") await checkOllama();
+  if (state.ollama.status !== "ok") { RAG.embed = { state: "unavailable", reason: "Ollama is unreachable" }; updatePipeStatus(); return false; }
+  if (!state.ollama.hasEmbed) { RAG.embed = { state: "unavailable", reason: `embedding model "${E.model}" isn't installed in Ollama (ollama pull ${E.model})` }; updatePipeStatus(); return false; }
+  const missing = RAG.chunks.filter((c) => { const v = RAG.vectors.get(c.id); return !v || v.h !== c.h || v.m !== E.model; });
+  if (!missing.length) { RAG.embed = { state: "ready", count: RAG.chunks.length }; updatePipeStatus(); return true; }
+  RAG.embed = { state: "running", done: 0, total: missing.length }; updatePipeStatus();
+  try {
+    for (let i = 0; i < missing.length; i += 16) {
+      const batch = missing.slice(i, i + 16), vecs = await ollamaEmbed(batch.map((c) => c.text));
+      batch.forEach((c, j) => RAG.vectors.set(c.id, { h: c.h, m: E.model, v: normalize(vecs[j]) }));
+      RAG.embed.done = Math.min(missing.length, i + 16); updatePipeStatus();
+    }
+    RAG.embed = { state: "ready", count: RAG.chunks.length }; updatePipeStatus();
+    return true;
+  } catch (e) {
+    RAG.embed = { state: "unavailable", reason: llmErr(e) }; updatePipeStatus();
+    return false;
+  }
+}
+
+// ---- retrieval: keyword (BM25) / semantic (vectors) / hybrid (RRF), with graceful fallback
+const MODE_LABEL = { hybrid: "Hybrid (BM25 + vectors, RRF)", keyword: "Keyword (BM25)", semantic: "Semantic (vectors)" };
+async function retrieve(query, scopeIds = []) {
+  const R = PIPE.retrieval, scope = scopeIds.length ? new Set(scopeIds) : null;
+  let mode = R.mode, note = "", dense = [];
+  let kw = mode !== "semantic" ? bm25(query, scope, 20) : [];
+  if (mode !== "keyword") {
+    if (await ensureEmbeddings()) {
+      try {
+        const qv = normalize((await ollamaEmbed([query]))[0]);
+        dense = RAG.chunks.filter((c) => !scope || scope.has(c.doc)).map((c) => ({ chunk: c, score: dot(qv, RAG.vectors.get(c.id)?.v) })).filter((x) => Number.isFinite(x.score)).sort((a, b) => b.score - a.score).slice(0, 20);
+      } catch (e) { note = `Vector search failed (${llmErr(e)}); used keyword (BM25) retrieval.`; }
+    } else note = `Semantic search unavailable: ${RAG.embed.reason || "embeddings are turned off"}. Used keyword (BM25) retrieval instead.`;
+    if (!dense.length) { if (mode === "semantic") kw = bm25(query, scope, 20); mode = "keyword"; }
+  }
+  let hits;
+  if (mode === "hybrid") {
+    const m = new Map();
+    const add = (list, rankKey) => list.forEach((h, i) => { const e = m.get(h.chunk.id) || { chunk: h.chunk, score: 0 }; e.score += 1 / (R.rrfK + i + 1); e[rankKey] = i + 1; if (rankKey === "denseRank") e.sim = h.score; m.set(h.chunk.id, e); });
+    add(kw, "bm25Rank"); add(dense, "denseRank");
+    hits = [...m.values()].sort((a, b) => b.score - a.score);
+  } else if (mode === "semantic") hits = dense.map((h, i) => ({ ...h, denseRank: i + 1, sim: h.score }));
+  else hits = kw.map((h, i) => ({ ...h, bm25Rank: i + 1 }));
+  if (hits.length) { const top = hits[0].score; hits = hits.filter((h) => h.score >= top * R.minRelative); }
+  return { hits: hits.slice(0, R.topK), mode, note };
+}
+
+// ---- answer composition
+function compose(query, hits) {
+  if (!hits.length) return "I couldn't find this in the selected documents. Try rephrasing, or widen the scope to all documents.";
+  const qs = tokenize(query), seen = new Set();
+  const lines = hits.slice(0, 3).map((h, i) => {
+    const sents = h.chunk.text.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter((s) => s.length > 3);
+    const scored = sents.map((s, idx) => ({ s, idx, n: qs.filter((w) => tokenize(s).includes(w)).length * 10 + Math.min(s.length, 200) / 40 }));
+    const best = scored.filter((x) => x.n >= 10).sort((a, b) => b.n - a.n)[0];
+    if (!best || seen.has(best.s)) return null; // same sentence from another document → skip
+    seen.add(best.s);
+    let text = best.s;
+    const next = sents[best.idx + 1];
+    if (next && next.length > 30 && !seen.has(next) && text.length + next.length < 230) text += " " + next;
+    if (text.length > 260) text = text.slice(0, 257) + "…";
+    return `• ${text} [${i + 1}]`;
+  }).filter(Boolean);
+  if (!lines.length) return "The closest passages don't directly answer this. Open the sources below, or rephrase the question.";
+  return `Here's what the documents say:\n\n${lines.join("\n")}`;
+}
+async function typeOut(m, answer, signal) {
+  for (let i = 0; i < answer.length;) {
+    if (signal && signal.aborted) return;
+    i = Math.min(answer.length, i + 3 + Math.floor(Math.random() * 4));
+    m.text = answer.slice(0, i); updateBubble(m);
+    await sleep(16);
+  }
+}
+
+// =============================================================== LOCAL DOCUMENT ANALYSIS (for your uploads)
+const RISK_RULES = [
+  ["Automatic renewal clause", "legal", "medium", /\b(automatic(ally)?\s+renew|auto[- ]renew|shall\s+renew\s+automatically)/i, "Confirm the notice period to opt out and calendar the renewal date.", ["contract"]],
+  ["Unlimited or uncapped liability", "legal", "high", /\b(unlimited\s+liability|without\s+limit(ation)?\s+of\s+liability|liability\s+shall\s+not\s+be\s+limited)/i, "Negotiate a liability cap (e.g. 12 months of fees).", ["contract"]],
+  ["Broad indemnification obligation", "legal", "medium", /\b(indemnif(y|ies|ication)|hold\s+harmless)/i, "Check that indemnities are mutual and limited to third-party claims.", ["contract"]],
+  ["Termination for convenience", "legal", "low", /terminat\w*\s+(this\s+agreement\s+)?(at\s+any\s+time|for\s+convenience|without\s+cause)/i, "Assess the impact of unilateral termination.", ["contract"]],
+  ["Liquidated damages / penalty clause", "financial", "high", /\bliquidated\s+damages\b/i, "Quantify maximum exposure and compare with contract value.", []],
+  ["Late payment penalties / interest", "financial", "low", /\b(late\s+(fee|payment)|interest\s+at\s+\d+(\.\d+)?\s*%)/i, "Track payment deadlines to avoid penalties.", []],
+  ["Cross-border personal data transfer", "privacy", "high", /(transfer\w*\s+(of\s+)?personal\s+data|personal\s+data[\s\S]{0,120}outside\s+the\s+(EEA|EU)|standard\s+contractual\s+clauses)/i, "Confirm SCCs / adequacy decision and a DPA are in place.", [], "GDPR"],
+  ["Protected health information referenced", "privacy", "high", /\b(protected\s+health\s+information|diagnos(is|ed)|medical\s+record|patient\s+name)\b/i, "Restrict access and confirm a BAA exists with processors.", [], "HIPAA"],
+  ["Document marked confidential", "compliance", "low", /\b(strictly\s+confidential|confidential\s+information|attorney[- ]client\s+privileged)/i, "Apply the matching data-classification label.", []],
+];
+const SEV_W = { low: 1, medium: 3, high: 6, critical: 10 };
+const mask = (v) => (v.length <= 4 ? "*".repeat(v.length) : v.slice(0, 2) + "*".repeat(v.length - 4) + v.slice(-2));
+const luhn = (num) => { let s = 0, alt = false; for (let i = num.length - 1; i >= 0; i--) { let n = +num[i]; if (alt) { n *= 2; if (n > 9) n -= 9; } s += n; alt = !alt; } return s % 10 === 0; };
+function detectPii(text) {
+  const found = {};
+  const add = (t, v) => { const g = (found[t] ||= { t, n: 0, s: 0.9, smp: [] }); g.n++; if (g.smp.length < 3) g.smp.push(mask(v)); };
+  (text.match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) || []).forEach((v) => add("EMAIL_ADDRESS", v));
+  (text.match(/(?:\+\d{1,3}[\s-]?)?\(?\d{3}\)?[\s-]\d{3}[\s-]\d{4}\b/g) || []).forEach((v) => add("PHONE_NUMBER", v));
+  (text.match(/\b(?:\d[ -]?){13,19}\b/g) || []).filter((v) => luhn(v.replace(/\D/g, ""))).forEach((v) => add("CREDIT_CARD", v));
+  (text.match(/\b\d{3}-\d{2}-\d{4}\b/g) || []).forEach((v) => add("US_SSN", v));
+  (text.match(/\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g) || []).forEach((v) => add("IBAN_CODE", v));
+  return Object.values(found);
+}
+function classify(text, filename) {
+  const t = (filename + " " + text.slice(0, 6000)).toLowerCase();
+  const kw = { invoice: ["invoice", "total due", "subtotal", "bill to", "amount due"], contract: ["agreement", "parties", "hereby", "termination", "governing law", "liability"], resume: ["experience", "education", "skills", "curriculum vitae", "résumé", "resume"], policy: ["policy", "handbook", "employees", "procedure"], financial_statement: ["revenue", "balance sheet", "operating income", "cash flow", "ebitda"], medical_record: ["diagnosis", "patient", "treatment", "prescription"], letter: ["dear ", "sincerely", "regards"] };
+  const scores = Object.entries(kw).map(([k, ws]) => [k, ws.reduce((n, w) => n + (t.split(w).length - 1), 0)]).sort((a, b) => b[1] - a[1]);
+  const total = scores.reduce((n, s) => n + s[1], 0);
+  return scores[0][1] ? { type: scores[0][0], confidence: Math.max(0.5, Math.min(0.97, scores[0][1] / total)) } : { type: "report", confidence: 0.5 };
+}
+function extractiveSummary(text) {
+  const sents = text.replace(/\s+/g, " ").split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter((s) => s.length > 30 && s.length < 400);
+  if (!sents.length) return { exec: text.replace(/\s+/g, " ").slice(0, 300), points: [] };
+  const freq = new Map();
+  sents.forEach((s) => tokenize(s).forEach((w) => freq.set(w, (freq.get(w) || 0) + 1)));
+  const max = Math.max(...freq.values());
+  const ranked = sents.map((s, i) => ({ s, i, score: tokenize(s).reduce((n, w) => n + freq.get(w) / max, 0) / Math.sqrt(tokenize(s).length || 1) })).sort((a, b) => b.score - a.score);
+  const top = ranked.slice(0, 6).sort((a, b) => a.i - b.i).map((x) => x.s);
+  return { exec: top.slice(0, 3).join(" ").slice(0, 600), points: top.slice(0, 6) };
+}
+function analyze(d) {
+  const text = d.pageText.join("\n\n");
+  const { type, confidence } = classify(text, d.filename);
+  const firstLine = text.split("\n").map((l) => l.trim()).find((l) => l.length > 3) || d.filename;
+  const dates = [...new Set(text.match(/\b(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4})\b/gi) || [])].slice(0, 8);
+  const amounts = [...new Set(text.match(/(?:USD|EUR|GBP|INR|\$|€|£|₹)\s?\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s?(?:USD|EUR|GBP|INR)\b/g) || [])].slice(0, 8);
+  const orgs = [...new Set(text.match(/\b[A-Z][\w&.-]*(?:\s+[A-Z][\w&.-]*){0,4}\s+(?:Inc|Ltd|LLC|Corporation|Corp|GmbH|PLC|Limited|Company)\b\.?/g) || [])].slice(0, 8);
+  const refs = [...new Set(text.match(/\b[A-Z]{2,5}-\d{2,}\b|#\s?\d{3,}\b/g) || [])].slice(0, 8);
+  const sum = extractiveSummary(text);
+  const data = { title: firstLine.slice(0, 120), dates, amounts, organizations: orgs, reference_numbers: refs };
+  if (type === "invoice") {
+    const tot = text.match(/\btotal(?:\s+due)?(?:\s*\(\w+\))?\s*[:\-]?\s*(?:USD|\$|EUR|€|£)?\s*([\d,]+(?:\.\d{2})?)/i);
+    const no = text.match(/invoice\s*(?:no\.?|number|#)?\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{2,})/i);
+    Object.assign(data, { invoice_number: no ? no[1] : null, total: tot ? Number(tot[1].replace(/,/g, "")) : null });
+  }
+  const pii = detectPii(text);
+  const risks = [];
+  RISK_RULES.forEach(([t, cat, sev, rx, rec, types, reg]) => {
+    if (types.length && !types.includes(type)) return;
+    const m = text.match(rx);
+    if (m) { const i = m.index || 0; risks.push(F("rule", cat, t, sev, t, text.slice(Math.max(0, i - 60), i + m[0].length + 80).replace(/\s+/g, " ").trim(), rec, reg)); }
+  });
+  if (type === "contract" && !/govern(ed|ing)\s+(by\s+the\s+)?law/i.test(text)) risks.push(F("rule", "legal", "No governing-law clause found", "medium", "No governing-law clause found", "", "Add a governing law and jurisdiction clause."));
+  pii.forEach((p) => { const sensitive = ["CREDIT_CARD", "US_SSN", "IBAN_CODE"].includes(p.t); risks.push(F("pii", sensitive ? "security" : "privacy", `PII detected: ${p.t} ×${p.n}`, p.t === "CREDIT_CARD" ? "critical" : sensitive ? "high" : p.n >= 5 ? "medium" : "low", `Found ${p.n} ${p.t} value(s).`, p.smp.join(", "), "Redact before sharing externally.", p.t === "CREDIT_CARD" ? "PCI-DSS" : "GDPR")); });
+  risks.sort((a, b) => SEV_W[b.severity] - SEV_W[a.severity]);
+  const raw = risks.reduce((n, f) => n + SEV_W[f.severity], 0), score = risks.length ? Math.round(1000 * (1 - Math.pow(0.92, raw))) / 10 : 0;
+  const worst = risks.length ? Math.max(...risks.map((f) => SEV_W[f.severity])) : 0;
+  const level = worst >= 10 ? "critical" : worst >= 6 || score >= 55 ? "high" : worst >= 3 || score >= 20 ? "medium" : "low";
+  Object.assign(d, {
+    type, confidence, title: firstLine.slice(0, 90), risk: score, level, pii, risks,
+    summary: { exec: sum.exec, points: sum.points, entities: { organizations: orgs, dates, amounts }, actions: [], sentiment: "neutral", method: "extractive" },
+    extracted: { schema: `${type === "invoice" ? "InvoiceData" : "GenericData"} (local heuristics)`, data },
+    tags: [...new Set([type, ...(d.tags || [])])],
+  });
+}
+
+// ---- workflow rules (same condition semantics as the backend engine)
+function ruleCtx(d) { return { doc_type: d.type, risk_level: d.level, risk_score: d.risk, pii_types: (d.pii || []).map((p) => p.t), "extracted.data.total": d.extracted?.data?.total, tags: d.tags }; }
+function condTrue([f, o, v], ctx) {
+  const a = ctx[f];
+  if (o === "eq") return String(a).toLowerCase() === String(v).toLowerCase();
+  if (o === "gt") return a != null && Number(a) > Number(v);
+  if (o === "in") return String(v).split(",").map((s) => s.trim().toLowerCase()).includes(String(a).toLowerCase());
+  if (o === "contains") return Array.isArray(a) ? a.map((x) => String(x).toLowerCase()).includes(String(v).toLowerCase()) : String(a || "").toLowerCase().includes(String(v).toLowerCase());
+  return false;
+}
+function runRules(d) {
+  const ctx = ruleCtx(d);
+  let matched = 0;
+  RULES.filter((r) => r.enabled).forEach((r) => {
+    const ok = r.match === "any" ? r.conds.some((c) => condTrue(c, ctx)) : r.conds.every((c) => condTrue(c, ctx));
+    if (!ok) return;
+    matched++;
+    r.actions.forEach(([a, p]) => { if (a === "add_tag" && !d.tags.includes(p)) d.tags.push(p); if (a === "set_review_status") d.review = p; if (a === "redact_pii") d.redacted = true; });
+    RUNS.unshift({ rule: r.name, doc: d.id, status: "success", actions: r.actions.map((x) => x[0]), at: nowIso() });
+  });
+  return matched;
+}
+
+// =============================================================== INGESTION (real text extraction in the browser)
+const LIB = {
+  pdf: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
+  pdfWorker: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js",
+  mammoth: "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js",
+};
+const scriptCache = {};
+const loadScript = (src) => (scriptCache[src] ||= new Promise((res, rej) => {
+  const s = document.createElement("script");
+  s.src = src; s.onload = res;
+  s.onerror = () => { delete scriptCache[src]; rej(new Error("couldn't load the parser library (are you offline?)")); };
+  document.head.appendChild(s);
+}));
+const BLOCKED = /\.(exe|dll|bat|cmd|ps1|js|vbs|msi|scr|jar|sh)$/i;
+function kindOf(name, head) {
+  const e = (name.split(".").pop() || "").toLowerCase();
+  if (head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46) return "pdf";
+  if (["png", "jpg", "jpeg", "tif", "tiff", "bmp", "webp"].includes(e)) return "image";
+  if (e === "docx") return "docx";
+  if (["html", "htm"].includes(e)) return "html";
+  if (["txt", "md", "csv", "json", "log"].includes(e)) return "text";
+  return "other";
+}
+async function sha256(buf) {
+  try { const h = await crypto.subtle.digest("SHA-256", buf); return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join(""); }
+  catch (e) { let s = ""; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 997) s += u[i]; return "fnv-" + fnv(s + u.length); }
+}
+async function extractText(kind, buf) {
+  if (kind === "pdf") {
+    await loadScript(LIB.pdf);
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = LIB.pdfWorker;
+    const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+    const pages = [];
+    for (let p = 1; p <= Math.min(pdf.numPages, 300); p++) {
+      const tc = await (await pdf.getPage(p)).getTextContent();
+      let out = "", lastY = null;
+      for (const it of tc.items) {
+        const y = it.transform ? it.transform[5] : null;
+        if (lastY !== null && y !== null && Math.abs(y - lastY) > 2) out += "\n"; else if (out && !/\s$/.test(out)) out += " ";
+        out += it.str; lastY = y;
+      }
+      pages.push(out.replace(/[ \t]+\n/g, "\n"));
+    }
+    return pages;
+  }
+  if (kind === "docx") {
+    await loadScript(LIB.mammoth);
+    const r = await window.mammoth.extractRawText({ arrayBuffer: buf });
+    return [r.value];
+  }
+  const text = new TextDecoder("utf-8").decode(buf);
+  if (kind === "html") return [new DOMParser().parseFromString(text, "text/html").body.textContent || ""];
+  if (kind === "text") return [text];
+  return [];
+}
+function softRenderFor(d) { const p = route().path; if (p === "/" || p === "/documents" || p === "/documents/" + d.id) softRender(); }
+async function processFile(file, source = "upload") {
+  if (BLOCKED.test(file.name)) { toast("error", "Upload blocked", `${file.name}: executable file types are not allowed`); return; }
+  if (file.size > 25 * 1024 * 1024) { toast("error", "File too large", `${file.name} is over the 25 MB limit of the standalone page`); return; }
+  const buf = await file.arrayBuffer(), sha = await sha256(buf);
+  const dup = DOCS.find((x) => x.sha === sha);
+  if (dup) { toast("info", "Duplicate skipped", `${file.name} is identical to ${dup.filename}`); return; }
+  const kind = kindOf(file.name, new Uint8Array(buf.slice(0, 8)));
+  const d = { id: "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), user: true, sha, filename: file.name, size: file.size, kind, source, status: "uploaded", progress: 0, pages: 0, ocr: false, ocrConf: null, type: null, risk: null, level: null, review: "none", tags: [], created: nowIso(), by: ME.username, title: null, confidence: null, summary: null, extracted: null, risks: [], pii: [], tables: [], pageText: [], indexed: false, note: null, _blob: URL.createObjectURL(file) };
+  DOCS.unshift(d); audit("document.upload", d.id, { filename: d.filename, source }); softRenderFor(d);
+  const step = async (status, progress, ms) => { if (d.cancelled) throw new Error("cancelled"); d.status = status; d.progress = progress; softRenderFor(d); await sleep(ms); };
+  try {
+    await step("scanning", 8, 400);
+    await step(kind === "image" ? "ocr" : "parsing", 25, 30);
+    const pages = await extractText(kind, buf);
+    const textLen = pages.join("").trim().length;
+    d.pageText = pages; d.pages = pages.length || (kind === "image" ? 1 : 0);
+    if (!textLen) d.note = kind === "image" ? "Image stored. Text recognition (OpenCV + PaddleOCR) runs in the full backend; this standalone page can't read text from images." : kind === "pdf" ? "This PDF has no text layer (it's probably scanned). OCR runs in the full backend." : "This file type can't be read in the standalone page (Office slides and spreadsheets are parsed by Docling in the full backend).";
+    await step("indexing", 60, 30);
+    if (textLen) {
+      d.indexed = true; rebuildIndex();
+      if (PIPE.retrieval.mode !== "keyword" && PIPE.embedding.provider === "ollama") ensureEmbeddings();
+    }
+    await step("analyzing", 80, 350);
+    if (d.cancelled) return;
+    if (textLen) analyze(d);
+    d.status = "completed"; d.progress = 100; d.error = null;
+    const matched = textLen ? runRules(d) : 0;
+    persist(); softRenderFor(d);
+    const n = RAG.chunks.filter((c) => c.doc === d.id).length;
+    toast("success", `${d.filename} processed`, textLen ? `${RISK[d.level].l} risk · ${title(d.type)} · ${n} chunk${n === 1 ? "" : "s"} indexed${matched ? ` · ${matched} workflow rule(s) fired` : ""}` : d.note);
+  } catch (e) {
+    if (d.cancelled) return;
+    d.status = "failed"; d.progress = 100; d.error = e.message; persist(); softRenderFor(d);
+    toast("error", `${d.filename} failed`, e.message);
+  }
+}
+async function ingest(files) {
+  const list = [...files];
+  if (!list.length) return;
+  toast("info", `Processing ${list.length} file${list.length === 1 ? "" : "s"}`, "Scan → extract text → chunk & index → analyze");
+  for (const f of list) await processFile(f);
+}
+
+// =============================================================== CHARTS (dataviz: thin marks, labels in text ink, status = icon+label)
+function distBars(data, empty = "No data yet", max = 8) {
+  const rows = Object.entries(data).filter(([k]) => k !== "unknown").sort((a, b) => b[1] - a[1]).slice(0, max);
+  if (!rows.length) return `<p class="muted sm" style="text-align:center;padding:24px 0">${empty}</p>`;
+  const m = Math.max(1, ...rows.map((r) => r[1]));
+  return `<ul style="list-style:none;display:grid;gap:10px">${rows.map(([k, v]) => `<li title="${esc(title(k))}: ${v}"><div class="row between xs" style="margin-bottom:4px"><span>${esc(title(k))}</span><span class="muted num">${v}</span></div><div class="bar-track"><div class="bar-fill" style="width:${(v / m) * 100}%"></div></div></li>`).join("")}</ul>`;
+}
+function riskBars(data) {
+  const total = RISK_ORDER.reduce((n, k) => n + (data[k] || 0), 0);
+  if (!total) return `<p class="muted sm" style="text-align:center;padding:24px 0">No analyzed documents yet</p>`;
+  return `<div class="stack" role="img" aria-label="Risk level share">${RISK_ORDER.filter((k) => data[k]).map((k) => `<div style="width:${(data[k] / total) * 100}%;background:${RISK[k].c}" title="${RISK[k].l}: ${data[k]}"></div>`).join("")}</div>
+    <ul class="grid g2" style="list-style:none;gap:8px;margin-top:16px">${RISK_ORDER.map((k) => `<li class="glass-subtle row" style="border-radius:10px;padding:8px 12px">${I(RISK[k].i, "", `color:${RISK[k].c}`)}<span class="sm">${RISK[k].l}</span><span class="b num" style="margin-left:auto">${data[k] || 0}</span><span class="xs muted num" style="width:36px;text-align:right">${Math.round(((data[k] || 0) / total) * 100)}%</span></li>`).join("")}</ul>`;
+}
+function gauge(score, level) {
+  const v = Math.max(0, Math.min(100, score ?? 0)), m = RISK[level || "low"], c = Math.PI * 52;
+  return `<div style="display:flex;flex-direction:column;align-items:center"><svg viewBox="0 0 128 72" width="176" role="img" aria-label="Risk score ${Math.round(v)} of 100, ${m.l}">
+    <path d="M12 64 A52 52 0 0 1 116 64" fill="none" stroke="currentColor" stroke-opacity=".08" stroke-width="10" stroke-linecap="round"/>
+    <path d="M12 64 A52 52 0 0 1 116 64" fill="none" stroke="${m.c}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(v / 100) * c} ${c}"/>
+    <text x="64" y="58" text-anchor="middle" fill="currentColor" style="font-size:22px;font-weight:600">${score == null ? "—" : Math.round(v)}</text></svg>
+    <div class="row sm b" style="margin-top:4px">${I(m.i, "", `color:${m.c}`)} ${level ? m.l + " risk" : "Not analyzed"}</div></div>`;
+}
+const emptyState = (icon, t, d, extra = "") => `<div class="empty"><div class="ico-box">${I(icon)}</div><div class="b">${t}</div>${d ? `<p class="sm muted" style="margin-top:4px">${d}</p>` : ""}${extra}</div>`;
+const ph = (eyebrow, t, d, actions = "") => `<div class="ph"><div>${eyebrow ? `<div class="eyebrow">${eyebrow}</div>` : ""}<h1 class="title">${t}</h1>${d ? `<p>${d}</p>` : ""}</div><div class="row wrap">${actions}</div></div>`;
+
+// =============================================================== NAVIGATION
+const NAV = [
+  ["Overview", [["/", "Dashboard", "dashboard", "KPIs, pipeline and review queue"]]],
+  ["Workspace", [["/documents", "Documents", "files", "Ingest, review and delete documents"], ["/chat", "AI Chat", "bot", "Ask questions with cited answers"], ["/search", "Search", "search", "Hybrid semantic + keyword search"]]],
+  ["Intelligence", [["/pipeline", "RAG Pipeline", "layers", "Chunking, retrieval and generation — import/export JSON"], ["/risk", "Risk & Compliance", "shieldAlert", "Findings, regulations and PII exposure"], ["/workflows", "Workflows", "workflow", "Automation rules and n8n integration"]]],
+  ["Governance", [["/evaluation", "Evaluation", "flask", "Ragas + DeepEval RAG quality"], ["/audit", "Audit log", "scroll", "Who did what, when"], ["/system", "System health", "activity", "Service status and consoles"]]],
+];
+const NAV_ITEMS = NAV.flatMap((g) => g[1]);
+const route = () => { const h = location.hash.replace(/^#/, "") || "/"; const [path, qs] = h.split("?"); return { path, q: new URLSearchParams(qs || "") }; };
+const current = (path) => NAV_ITEMS.filter((n) => (n[0] === "/" ? path === "/" : path.startsWith(n[0]))).sort((a, b) => b[0].length - a[0].length)[0];
+
+function renderSide(mobile) {
+  const cur = current(route().path);
+  const side = document.getElementById("side");
+  side.className = `side glass${state.collapsed && !mobile ? " collapsed" : ""}${mobile ? " mobile glass-strong" : ""}`;
+  side.innerHTML = `<a href="#/" class="brand"><span class="logo">${I("sparkles")}</span><span class="brand-text"><div class="brand-name">DocIntel</div><div class="xs muted">Document Intelligence</div></span></a>
+    <nav class="nav">${NAV.map(([g, items]) => `<div><div class="nav-title">${g}</div>${items.map(([h, l, ic]) => `<a href="#${h}" class="${cur && cur[0] === h ? "active" : ""}" title="${l}">${I(ic, "", "width:18px;height:18px")}<span class="lbl">${l}</span></a>`).join("")}</div>`).join("")}</nav>
+    <div class="user glass-subtle"><span class="avatar">AD</span><div class="user-text grow"><div class="sm b">${ME.username}</div><div class="xs muted">${ME.roles.join(" · ")}</div></div></div>
+    ${mobile ? "" : `<button class="collapse" id="collapseBtn">${state.collapsed ? I("chevR") : I("chevL") + " <span class=lbl>Collapse</span>"}</button>`}`;
+  const cb = document.getElementById("collapseBtn");
+  if (cb) cb.onclick = () => { state.collapsed = !state.collapsed; STORE.set("collapsed", state.collapsed); renderSide(); };
+}
+function healthHtml() {
+  const G = PIPE.generation, o = state.ollama;
+  if (G.provider === "extractive") return `${I("info", "", "color:var(--primary)")}<span>Extractive mode (no LLM)</span>`;
+  if (o.status === "ok" && o.hasModel) return `${I("check", "", "color:var(--good)")}<span>LLM connected · ${esc(G.model)}</span>`;
+  if (o.status === "ok") return `${I("alert", "", "color:var(--warning)")}<span>${esc(G.model)} not installed</span>`;
+  if (o.status === "error") return `${I("alert", "", "color:var(--warning)")}<span>LLM offline · extractive answers</span>`;
+  return `${I("loader", "spin", "color:var(--muted)")}<span>Checking LLM…</span>`;
+}
+function renderTop() {
+  const cur = current(route().path) || NAV_ITEMS[0];
+  document.getElementById("pageTitle").textContent = cur[1];
+  document.getElementById("pageDesc").textContent = cur[3];
+  document.getElementById("menuBtn").innerHTML = I("menu", "", "width:20px;height:20px");
+  document.getElementById("searchBtn").innerHTML = `${I("search")}<span class="grow" style="text-align:left">Search or jump to…</span><kbd>Ctrl K</kbd>`;
+  document.getElementById("topUpload").innerHTML = `${I("upload")} <span>Upload</span>`;
+  document.getElementById("health").innerHTML = healthHtml();
+  const t = (() => { try { return localStorage.getItem("di-theme") || "system"; } catch (e) { return "system"; } })();
+  document.getElementById("theme").innerHTML = [["light", "sun"], ["dark", "moon"], ["system", "monitor"]].map(([v, ic]) => `<button role="radio" aria-checked="${t === v}" aria-label="${v} theme" title="${title(v)}" data-theme="${v}" class="${t === v ? "on" : ""}">${I(ic)}</button>`).join("");
+}
+function setTheme(v) {
+  try { localStorage.setItem("di-theme", v); } catch (e) {}
+  const d = v === "dark" || (v === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.classList.toggle("dark", d);
+  renderTop();
+}
+
+// =============================================================== PAGES
+function docRow(d) {
+  return `<a href="#/documents/${d.id}" class="doc-row"><span class="ico-box">${I("file")}</span><div class="grow"><div class="b sm trunc">${esc(d.filename)}</div><div class="xs muted trunc">${title(d.type)} · ${fmtDate(d.created)}</div></div><div class="row">${reviewPill(d.review)}${d.status === "completed" ? riskPill(d.level, d.risk) : statusPill(d.status)}</div></a>`;
+}
+function pageDashboard() {
+  const s = stats(), proc = DOCS.filter((d) => PROCESSING.includes(d.status)), h = new Date().getHours();
+  const caps = [["inbox", "Intelligent ingestion", "Upload, URL & webhook intake · virus scan · de-dup", "/documents"], ["scan", "OCR & understanding", "PaddleOCR + OpenCV · Docling layout & tables", "/documents/d2"], ["bot", "AI document chat", "RAG over your documents with page citations", "/chat"], ["sparkles", "Summarization", "Executive summaries, key points, entities", "/documents/d1"], ["database", "Structured extraction", "Typed schemas + custom fields", "/documents/d2"], ["shieldAlert", "Risk & compliance", "Rules + AI review + PII detection", "/risk"], ["workflow", "Workflow automation", "LangGraph rules · n8n integrations", "/workflows"], ["layers", "RAG pipeline", "Import, tune and test the retrieval pipeline", "/pipeline"]];
+  return `<div class="page">
+  <div class="demo-banner glass-subtle">${I("info", "", "color:var(--primary)")}<span><b>Standalone mode</b> <span class="muted">— your uploads are read, indexed and analyzed in this browser; chat uses your RAG pipeline and local Ollama. Sample documents are included and can be deleted.</span></span></div>
+  <section class="hero glass"><div class="hero-glow"></div><div class="row wrap between" style="position:relative;gap:24px">
+    <div style="max-width:640px"><div class="muted sm">${h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"}, ${ME.username}</div>
+    <h1 style="font-size:clamp(28px,4vw,38px);font-weight:600;letter-spacing:-.02em;margin-top:4px">Your documents, <span class="grad-text">understood.</span></h1>
+    <p class="muted" style="margin-top:8px;font-size:15px">Ingest anything, extract what matters, surface risk, and let automations handle the rest — on your private, local AI stack.</p></div>
+    <div class="row wrap"><a href="#/documents?upload=1" class="btn btn-p btn-lg">${I("upload")} Upload documents</a><a href="#/chat" class="btn btn-s btn-lg">${I("bot")} Ask AI</a></div></div></section>
+  <div class="grid g4 mt">${[["Documents", s.total, "files", `${s.byStatus.completed || 0} fully analyzed`], ["Pages processed", s.pages, "list", "Across all formats"], ["Indexed chunks", RAG.chunks.length, "layers", `${MODE_LABEL[PIPE.retrieval.mode]}`], ["Awaiting review", s.review, "shieldAlert", "Flagged by risk or rules"]].map(([l, v, ic, hint]) => `<div class="card glass lift pad"><div class="row between"><span class="muted sm">${l}</span><span class="ico-box">${I(ic)}</span></div><div class="kpi-v num">${v}</div><div class="xs muted trunc" style="margin-top:4px">${hint}</div></div>`).join("")}</div>
+  <div class="grid g3 mt">
+    <div class="card glass"><div class="card-h"><div class="card-t">Risk posture</div><div class="card-d">Documents by highest risk level</div></div><div class="card-c">${riskBars(s.byLevel)}</div></div>
+    <div class="card glass"><div class="card-h"><div class="card-t">Document types</div><div class="card-d">Auto-classified</div></div><div class="card-c">${distBars(s.byType)}</div></div>
+    <div class="card glass"><div class="card-h"><div class="card-t">Processing pipeline</div><div class="card-d">Scan → extract → index → analyze</div></div><div class="card-c" style="display:grid;gap:10px">
+      ${proc.length ? proc.map((d) => `<a href="#/documents/${d.id}" style="display:block;padding:6px;border-radius:10px"><div class="row between sm"><span class="b trunc">${esc(d.filename)}</span>${statusPill(d.status)}</div><div class="progress" style="margin-top:8px"><div style="width:${d.progress}%"></div></div></a>`).join("") : `<div class="glass-subtle sm muted" style="border-radius:12px;padding:14px">Queue is clear. New uploads appear here live.</div>`}
+      <div class="grid g2" style="gap:8px">${["completed", "failed"].map((k) => `<div class="glass-subtle" style="border-radius:10px;padding:8px 12px"><div class="b num" style="font-size:18px">${s.byStatus[k] || 0}</div><div class="xs muted">${title(k)}</div></div>`).join("")}</div></div></div>
+  </div>
+  <div class="grid g2 mt">
+    <div class="card glass"><div class="card-h row between"><div><div class="card-t">Review queue</div><div class="card-d">Needs a human decision</div></div><a href="#/risk" class="btn btn-g btn-sm">Risk center ${I("arrow")}</a></div><div class="card-c" style="padding:0 8px 12px">${DOCS.filter((d) => d.review === "needs_review").map(docRow).join("") || emptyState("shieldCheck", "All clear", "Nothing is waiting for review.")}</div></div>
+    <div class="card glass"><div class="card-h row between"><div><div class="card-t">Recent documents</div><div class="card-d">Latest ingested files</div></div><a href="#/documents" class="btn btn-g btn-sm">View all ${I("arrow")}</a></div><div class="card-c" style="padding:0 8px 12px">${[...DOCS].sort((a, b) => b.created.localeCompare(a.created)).slice(0, 6).map(docRow).join("") || emptyState("files", "No documents", "Upload a file to get started.")}</div></div>
+  </div>
+  <h2 class="xs b muted" style="text-transform:uppercase;letter-spacing:.12em;margin:28px 0 12px">Platform capabilities</h2>
+  <div class="grid g4" style="gap:12px">${caps.map(([ic, t, d, h]) => `<a href="#${h}" class="cap glass lift">${I(ic)}<div class="b sm" style="margin-top:12px">${t}</div><div class="xs muted" style="margin-top:4px">${d}</div></a>`).join("")}</div>
+  </div>`;
+}
+
+function filteredDocs() {
+  const f = state.docFilter;
+  return DOCS.filter((d) => (!f.q || (d.filename + " " + (d.type || "")).toLowerCase().includes(f.q.toLowerCase())) && (!f.type || d.type === f.type) && (!f.level || d.level === f.level) && (!f.status || d.status === f.status)).sort((a, b) => b.created.localeCompare(a.created));
+}
+function pageDocuments(q) {
+  const f = state.docFilter, list = filteredDocs();
+  if (q.get("upload") === "1") setTimeout(() => { history.replaceState(null, "", "#/documents"); document.getElementById("fileInput").click(); }, 200);
+  const types = [...new Set(DOCS.map((d) => d.type).filter(Boolean))];
+  [...state.selected].forEach((id) => { if (!byId(id)) state.selected.delete(id); });
+  const nSel = state.selected.size, allSel = list.length > 0 && list.every((d) => state.selected.has(d.id)), someSel = list.some((d) => state.selected.has(d.id));
+  return `<div class="page">${ph("Workspace", "Documents", "Ingest, track and review every document. Select rows to delete in bulk, or use the trash icon on a row.", `<button class="btn btn-s" data-act="refresh">${I("refresh")} Refresh</button>`)}
+  <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)" id="ingestGrid">
+    <div class="drop glass" id="drop" role="button" tabindex="0" aria-label="Upload documents"><div class="drop-ico">${I("upload")}</div><div class="b" style="margin-top:16px">Drop files here or click to browse</div><div class="xs muted" style="margin-top:4px">PDF (text layer) · DOCX · TXT · MD · HTML · CSV · JSON are read here &nbsp;·&nbsp; images and scanned PDFs need the full backend for OCR &nbsp;·&nbsp; de-duplicated by SHA-256</div></div>
+    <div class="card glass pad" style="display:grid;gap:12px;align-content:start"><div class="row b">${I("link")} Ingest from URL</div><input class="field" id="urlIn" placeholder="https://example.com/report.pdf" /><button class="btn btn-s" data-act="url">Fetch &amp; ingest</button><div class="xs muted">Many sites block cross-origin downloads from a browser; the full backend fetches server-side.</div></div>
+  </div>
+  <div class="row wrap mt2"><input class="field" style="width:260px" id="fq" placeholder="Search filename or type…" value="${esc(f.q)}" />
+    <select class="field" id="ft" aria-label="Filter by type"><option value="">All types</option>${types.map((t) => `<option value="${t}" ${f.type === t ? "selected" : ""}>${title(t)}</option>`).join("")}</select>
+    <select class="field" id="fl" aria-label="Filter by risk"><option value="">All risk levels</option>${RISK_ORDER.map((k) => `<option value="${k}" ${f.level === k ? "selected" : ""}>${RISK[k].l}</option>`).join("")}</select>
+    <select class="field" id="fs" aria-label="Filter by status"><option value="">All statuses</option>${["completed", "analyzing", "failed", "quarantined"].map((k) => `<option value="${k}" ${f.status === k ? "selected" : ""}>${title(k)}</option>`).join("")}</select>
+    <span class="sm muted" style="margin-left:auto">${list.length} documents</span></div>
+  ${nSel ? `<div class="bulk glass-strong" role="region" aria-label="Bulk actions"><span class="b sm">${nSel} selected</span><button class="btn btn-d btn-sm" data-act="bulkdel">${I("trash")} Delete selected</button><button class="btn btn-g btn-sm" data-act="clearsel">Clear selection</button></div>` : ""}
+  <div class="card glass mt tbl-wrap"><table><thead><tr><th style="width:44px"><input type="checkbox" class="cbx" id="selAll" aria-label="Select all shown documents" ${allSel ? "checked" : ""} data-ind="${someSel && !allSel ? 1 : 0}" ${list.length ? "" : "disabled"} /></th><th>Document</th><th>Type</th><th>Status</th><th>Risk</th><th>Pages</th><th>Uploaded</th><th><span class="sr">Actions</span></th></tr></thead><tbody>
+  ${list.length ? list.map((d) => `<tr class="${state.selected.has(d.id) ? "sel" : ""}"><td><input type="checkbox" class="cbx" data-sel="${d.id}" aria-label="Select ${esc(d.filename)}" ${state.selected.has(d.id) ? "checked" : ""} /></td>
+    <td style="max-width:340px"><a href="#/documents/${d.id}" class="row b"><span class="ext">${esc((d.filename.split(".").pop() || "").slice(0, 4))}</span><span class="trunc">${esc(d.filename)}</span></a><div class="row xs muted wrap" style="margin-top:4px;padding-left:40px">${fmtBytes(d.size)}${d.user ? " · your upload" : " · sample"}${d.ocr ? ` · ${I("scan", "", "width:12px;height:12px")} OCR` : ""} ${reviewPill(d.review)}</div></td>
+    <td>${title(d.type)}</td><td style="min-width:150px">${statusPill(d.status)}${PROCESSING.includes(d.status) ? `<div class="progress" style="width:110px;margin-top:6px"><div style="width:${d.progress}%"></div></div>` : ""}</td><td>${riskPill(d.level, d.risk)}</td><td class="num">${d.pages || "—"}</td><td class="xs muted">${fmtDate(d.created)}<div>${esc(d.by)}</div></td>
+    <td><button class="icon-btn" data-del="${d.id}" aria-label="Delete ${esc(d.filename)}" title="Delete">${I("trash")}</button></td></tr>`).join("") : `<tr><td colspan="8">${emptyState("files", DOCS.length ? "No documents match" : "No documents yet", DOCS.length ? "Try clearing the filters." : "Upload a file, or restore the sample documents from System health.")}</td></tr>`}
+  </tbody></table></div></div>`;
+}
+
+function valueHtml(v) {
+  if (v === null || v === undefined || v === "") return '<span class="muted">—</span>';
+  if (Array.isArray(v)) {
+    if (!v.length) return '<span class="muted">—</span>';
+    if (typeof v[0] === "object") { const cols = [...new Set(v.flatMap((r) => Object.keys(r)))]; return `<div class="glass-subtle tbl-wrap" style="border-radius:10px"><table class="xs"><thead><tr>${cols.map((c) => `<th>${title(c)}</th>`).join("")}</tr></thead><tbody>${v.map((r) => `<tr>${cols.map((c) => `<td>${esc(r[c] ?? "—")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`; }
+    return `<div class="row wrap" style="gap:4px">${v.map((x) => `<span class="tag">${esc(x)}</span>`).join("")}</div>`;
+  }
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (typeof v === "number") return `<span class="num">${v.toLocaleString()}</span>`;
+  return esc(v);
+}
+const kv = (o) => `<dl class="dl">${Object.entries(o).map(([k, v]) => `<dt class="sm">${title(k)}</dt><dd class="sm">${valueHtml(v)}</dd>`).join("")}</dl>`;
+
+function pageDoc(id) {
+  const d = byId(id);
+  if (!d) return `<div class="page">${emptyState("files", "Document not found", "It may have been deleted.", `<a href="#/documents" class="btn btn-s mt">${I("arrow")} Back to documents</a>`)}</div>`;
+  const tabs = [["summary", "sparkles", "Summary"], ["data", "database", "Extracted data"], ["risk", "shieldAlert", `Risk & compliance${d.risks.length ? ` <span class="tag" style="padding:0 6px">${d.risks.length}</span>` : ""}`], ["content", "scan", "Content"], ["chat", "bot", "Chat"], ["workflows", "workflow", "Workflows"]];
+  const t = state.docTab, proc = PROCESSING.includes(d.status), ai = state.aiSum[d.id];
+  const nChunks = RAG.chunks.filter((c) => c.doc === d.id).length;
+  let body = "";
+  if (t === "summary") body = `<div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)" id="sumGrid">
+    <div class="card glass"><div class="card-h row between wrap"><div><div class="card-t">Executive summary</div>${d.summary?.method ? `<div class="card-d">${d.summary.method === "llm" ? `Written by ${esc(d.summary.model || "the LLM")}` : "Extractive summary (local) — generate an AI summary for better prose"}</div>` : ""}</div>
+      ${d.summary && d.user && PIPE.generation.provider === "ollama" ? `<button class="btn btn-s btn-sm" data-act="aisum" ${ai ? "disabled" : ""}>${ai ? I("loader", "spin") : I("sparkles")} ${d.summary.method === "llm" ? "Regenerate" : "Summarize with AI"}</button>` : ""}</div><div class="card-c sm" style="display:grid;gap:16px;line-height:1.6">
+      ${ai ? `<div class="note-box"><div class="b row" style="margin-bottom:6px">${I("loader", "spin")} Generating with ${esc(PIPE.generation.model)}…</div><pre id="aiSumLive" style="white-space:pre-wrap;font-family:inherit">${esc(ai.text)}</pre></div>` : ""}
+      ${d.summary ? `<p>${esc(d.summary.exec)}</p>${d.summary.points.length ? `<div><div class="b" style="margin-bottom:6px">Key points</div><ul style="padding-left:20px;display:grid;gap:4px">${d.summary.points.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}${d.summary.actions && d.summary.actions.length ? `<div><div class="b row" style="margin-bottom:6px">${I("list")} Action items</div><ul style="padding-left:20px;display:grid;gap:4px">${d.summary.actions.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}` : `<p class="muted">${proc ? "Generating summary…" : d.note ? esc(d.note) : "No summary available."}</p>`}</div></div>
+    <div style="display:grid;gap:16px;align-content:start"><div class="card glass"><div class="card-h" style="padding-bottom:4px"><div class="card-t">Risk score</div></div><div class="card-c">${gauge(d.risk, d.level)}<p class="sm muted" style="text-align:center;margin-top:8px">${d.risks.length} finding(s) · ${d.pii.reduce((n, p) => n + p.n, 0)} PII entities · ${nChunks} chunks indexed</p></div></div>
+    ${d.summary && d.summary.entities ? `<div class="card glass"><div class="card-h"><div class="card-t">Entities</div></div><div class="card-c" style="display:grid;gap:12px">${Object.entries(d.summary.entities).filter(([, v]) => v && v.length).map(([k, v]) => `<div><div class="xs b muted" style="text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">${title(k)}</div><div class="row wrap" style="gap:4px">${v.map((e) => `<span class="tag">${esc(e)}</span>`).join("")}</div></div>`).join("") || '<p class="sm muted">None detected.</p>'}</div></div>` : ""}</div></div>`;
+  if (t === "data") body = `<div style="display:grid;gap:16px"><div class="card glass"><div class="card-h"><div class="card-t">Structured fields</div><div class="card-d">Schema: ${d.extracted ? esc(d.extracted.schema) : "—"}</div></div><div class="card-c">${d.extracted ? kv(d.extracted.data) : '<p class="sm muted">Nothing extracted yet.</p>'}</div></div>
+    ${d.extracted && d.extracted.custom ? `<div class="card glass"><div class="card-h"><div class="card-t">Custom fields</div></div><div class="card-c">${kv(d.extracted.custom)}</div></div>` : ""}
+    ${d.tables.length ? `<div class="card glass"><div class="card-h"><div class="card-t">Tables (${d.tables.length})</div><div class="card-d">Detected by Docling table-structure analysis</div></div><div class="card-c">${d.tables.map((tb, i) => `<div class="xs muted" style="margin-bottom:6px">Table ${i + 1} · page ${tb.page}</div><div class="glass-subtle tbl-wrap" style="border-radius:10px"><table class="xs"><thead><tr>${tb.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${tb.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`).join("")}</div></div>` : ""}</div>`;
+  if (t === "risk") body = `<div style="display:grid;gap:12px">${d.risks.length ? d.risks.map((r) => `<div class="finding glass" style="--sev:${RISK[r.severity].c}"><div class="row wrap"><span class="b">${esc(r.title)}</span>${riskPill(r.severity)}<span class="tag">${title(r.category)}</span>${r.regulation ? `<span class="tag" style="border-color:color-mix(in srgb,var(--seq) 40%,transparent)">${r.regulation}</span>` : ""}<span class="xs muted" style="margin-left:auto">${r.source === "llm" ? "AI review" : r.source === "presidio" ? "Presidio" : r.source === "pii" ? "PII scan" : "Rule engine"}</span></div>${r.description !== r.title ? `<p class="sm" style="margin-top:8px">${esc(r.description)}</p>` : ""}${r.evidence ? `<blockquote class="sm">“${esc(r.evidence)}”</blockquote>` : ""}<p class="sm" style="margin-top:8px"><b>Recommendation:</b> ${esc(r.recommendation)}</p></div>`).join("") : `<div class="card glass pad muted sm">No risks detected.</div>`}
+    ${d.pii.length ? `<div class="card glass"><div class="card-h"><div class="card-t">Personal data</div><div class="card-d">Samples are masked; raw values are never shown in findings.</div></div><div class="tbl-wrap"><table><thead><tr><th>Entity</th><th>Count</th><th>Confidence</th><th>Samples</th></tr></thead><tbody>${d.pii.map((p) => `<tr><td class="b">${p.t}</td><td class="num">${p.n}</td><td class="num">${Math.round(p.s * 100)}%</td><td class="mono">${p.smp.map(esc).join(", ")}</td></tr>`).join("")}</tbody></table></div></div>` : ""}</div>`;
+  if (t === "content") body = `<div style="display:grid;gap:12px">${d.note ? `<div class="note-box">${esc(d.note)}</div>` : ""}${d.pageText.map((p, i) => `<div class="card glass"><div class="card-h row between" style="padding-bottom:8px"><div class="card-t sm">Page ${i + 1}</div>${d.ocr ? pill("scan", "var(--primary)", `OCR ${Math.round(d.ocrConf * 100)}%`) : ""}</div><div class="card-c"><pre class="sm muted" style="white-space:pre-wrap;font-family:inherit;max-height:380px;overflow:auto">${esc(p || "(no text on this page)")}</pre></div></div>`).join("") || '<p class="sm muted">No text extracted.</p>'}</div>`;
+  if (t === "chat") body = d.status === "completed" && nChunks ? chatPanel([d.id], "doc") : `<div class="card glass pad sm muted">${d.status === "completed" ? "This document has no indexed text to chat with." : "Chat is available once processing completes."}</div>`;
+  if (t === "workflows") { const rs = RUNS.filter((r) => r.doc === d.id); body = `<div style="display:grid;gap:12px"><div><button class="btn btn-p btn-sm" data-act="runwf" ${d.status !== "completed" ? "disabled" : ""}>${I("workflow")} Run matching workflows</button></div>${rs.length ? rs.map((r) => `<div class="card glass pad"><div class="row between"><span class="b">${esc(r.rule)}</span><span class="row">${pill(r.status === "success" ? "check" : "xc", r.status === "success" ? "var(--good)" : "var(--critical)", title(r.status))}<span class="xs muted">${fmtDate(r.at)}</span></span></div><div class="row wrap" style="margin-top:10px;gap:6px">${r.actions.map((a) => `<span class="tag">${a}</span>`).join("")}</div></div>`).join("") : '<p class="sm muted">No workflow runs yet.</p>'}</div>`; }
+
+  return `<div class="page">
+  <div class="row wrap between" style="align-items:flex-start;gap:16px">
+    <div class="grow"><div class="row wrap"><h1 class="title trunc" style="font-size:24px">${esc(d.title || d.filename)}</h1>${statusPill(d.status)}${reviewPill(d.review)}</div>
+      <div class="row wrap sm muted" style="margin-top:8px;gap:12px"><span class="row" style="gap:4px">${I("file", "", "width:14px;height:14px")} ${esc(d.filename)}</span><span>${fmtBytes(d.size)}</span><span>${d.pages} page${d.pages === 1 ? "" : "s"}</span>${d.type ? `<span class="tag">${title(d.type)}</span>` : ""}${d.confidence ? `<span>${Math.round(d.confidence * 100)}% confidence</span>` : ""}${d.ocr ? `<span class="row" style="gap:4px">${I("scan", "", "width:14px;height:14px")} OCR ${Math.round(d.ocrConf * 100)}%</span>` : ""}<span>${fmtDate(d.created)}</span></div>
+      ${d.tags.length ? `<div class="row wrap" style="margin-top:8px;gap:4px">${d.tags.map((x) => `<span class="tag">${esc(x)}</span>`).join("")}</div>` : ""}</div>
+    <div class="row wrap"><button class="btn btn-s btn-sm" data-act="download">${I("download")} Original</button><button class="btn btn-s btn-sm" data-act="approve">${I("check")} Approve</button><button class="btn btn-s btn-sm" data-act="escalate">${I("alert")} Escalate</button><button class="btn btn-s btn-sm" data-act="reanalyze" ${proc ? "disabled" : ""}>${I("refresh")} Re-analyze</button><button class="btn btn-s btn-sm" data-del="${d.id}" style="color:var(--critical)">${I("trash")} Delete</button></div>
+  </div>
+  ${proc ? `<div class="card glass pad mt row" style="gap:16px">${I("loader", "spin", "color:var(--primary);width:20px;height:20px")}<div class="grow"><div class="b sm">${title(d.status)}…</div><div class="progress" style="margin-top:8px"><div style="width:${d.progress}%"></div></div></div><span class="sm muted num">${d.progress}%</span></div>` : ""}
+  ${d.error ? `<div class="warn-box mt">${I("alert", "", "width:14px;height:14px;vertical-align:-2px;color:var(--critical)")} ${esc(d.error)}</div>` : ""}
+  <div class="tabs glass mt2" role="tablist">${tabs.map(([k, ic, l]) => `<button role="tab" aria-selected="${t === k}" class="${t === k ? "on" : ""}" data-tab="${k}">${I(ic)} ${l}</button>`).join("")}</div>
+  <div class="mt">${body}</div></div>`;
+}
+
+// ---- chat UI
+function fmtAnswer(text) { return esc(text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\[(\d+)\]/g, '<span class="cite">$1</span>'); }
+function bubbleInner(m) { return m.text ? fmtAnswer(m.text) : `<span class="row xs muted">${I("loader", "spin")} ${esc(m.phase || "")}</span>`; }
+function updateBubble(m) {
+  const el = document.querySelector(`[data-mid="${m.id}"]`);
+  if (el) el.innerHTML = bubbleInner(m);
+  const cb = document.getElementById("chatBody");
+  if (cb) cb.scrollTop = cb.scrollHeight;
+}
+function msgHtml(m) {
+  if (m.role === "user") return `<div class="msg user"><div class="msg-ico glass-subtle">${I("user")}</div><div style="min-width:0;display:flex;flex-direction:column;align-items:flex-end"><div class="bubble">${esc(m.text)}</div></div></div>`;
+  return `<div class="msg bot"><div class="msg-ico" style="background:linear-gradient(135deg,#6366f1,#7c3aed);color:#fff">${I("bot")}</div><div style="min-width:0">
+    <div class="bubble glass-subtle" data-mid="${m.id}">${bubbleInner(m)}</div>
+    ${m.done && m.meta ? `<div class="meta">${I("layers", "", "width:12px;height:12px")} ${esc(m.meta)}</div>` : ""}
+    ${m.done && m.note ? `<div class="meta" style="max-width:min(680px,85%)">${I("alert", "", "width:12px;height:12px;color:var(--warning)")} ${esc(m.note)}</div>` : ""}
+    ${m.done && m.sources && m.sources.length ? `<details class="xs" style="margin-top:8px"><summary class="muted" style="cursor:pointer">${m.sources.length} source${m.sources.length === 1 ? "" : "s"}</summary><div class="sources">${m.sources.map((s, i) => `<a href="#/documents/${s.doc}" class="src glass-subtle" style="display:block"><div class="row b"><span class="cite">${i + 1}</span>${I("file", "", "width:12px;height:12px")}<span class="trunc">${esc(s.filename)}</span><span class="muted">· p.${s.page}</span>${byId(s.doc) ? "" : '<span class="muted">(deleted)</span>'}</div><p class="muted" style="margin-top:4px">${esc(s.text.slice(0, 240))}${s.text.length > 240 ? "…" : ""}</p></a>`).join("")}</div></details>` : ""}</div></div>`;
+}
+function chatPanel(scope, key) {
+  const st = key === "doc" ? (state.docChat[scope[0]] ||= { msgs: [], busy: false }) : state.chat;
+  const sugg = ["What are the payment terms and deadlines?", "Is liability capped?", "How quickly must a data breach be reported?", "What is the total amount due?"];
+  const G = PIPE.generation;
+  return `<div class="chat glass" style="height:${key === "doc" ? "600px" : "calc(100vh - 170px)"}">
+    <div class="chat-body" id="chatBody">${st.msgs.length ? st.msgs.map(msgHtml).join("") : `<div style="max-width:470px;margin:24px auto;text-align:center"><div class="logo" style="width:56px;height:56px;margin:0 auto;border-radius:16px">${I("bot", "", "width:26px;height:26px")}</div><div class="b" style="margin-top:14px">Ask anything about your documents</div><p class="sm muted" style="margin-top:4px">${MODE_LABEL[PIPE.retrieval.mode]} retrieval over ${scope.length ? `${scope.length} selected document(s)` : "all documents"} · answers by ${G.provider === "ollama" ? esc(G.model) + " (local Ollama)" : "extraction (no LLM)"} · <a href="#/pipeline" style="color:var(--primary)">pipeline settings</a></p><div class="sugg">${sugg.map((s) => `<button class="glass-subtle lift sm" data-ask="${esc(s)}">${esc(s)}</button>`).join("")}</div></div>`}</div>
+    <form class="chat-in" data-chatform="${key}"><textarea class="field" rows="1" id="chatIn" placeholder="Ask a question… (Shift+Enter for a new line)" style="min-height:42px;resize:none" aria-label="Your question"></textarea>
+    ${st.busy ? `<button type="button" class="btn btn-s" style="width:42px;height:42px;padding:0" data-act="stopchat" data-key="${key}" aria-label="Stop">${I("stop")}</button>` : `<button class="btn btn-p" style="width:42px;height:42px;padding:0" aria-label="Send">${I("send")}</button>`}</form></div>`;
+}
+async function ask(key, scope, text) {
+  const st = key === "doc" ? (state.docChat[scope[0]] ||= { msgs: [], busy: false }) : state.chat;
+  text = (text || "").trim();
+  if (!text || st.busy) return;
+  const history = st.msgs.filter((m) => m.done !== false && m.text).slice(-6).map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.text }));
+  st.busy = true; st.abort = new AbortController();
+  st.msgs.push({ role: "user", text, done: true });
+  const m = { id: "m" + Date.now(), role: "bot", text: "", sources: [], done: false, phase: "Retrieving passages…" };
+  st.msgs.push(m); render();
+  try {
+    const r = await retrieve(text, scope);
+    m.sources = r.hits.map((h) => ({ doc: h.chunk.doc, filename: h.chunk.filename, page: h.chunk.page, text: h.chunk.text }));
+    m.note = r.note;
+    const label = MODE_LABEL[r.mode], G = PIPE.generation;
+    if (!r.hits.length) { m.text = "I couldn't find anything about that in the selected documents. Try rephrasing, or widen the scope to all documents."; m.meta = label; }
+    else if (G.provider === "ollama") {
+      m.phase = `Generating with ${G.model}…`; updateBubble(m);
+      try {
+        const ctx = r.hits.map((h, i) => `[${i + 1}] (source: ${h.chunk.filename}, page ${h.chunk.page})\n${h.chunk.text}`).join("\n\n");
+        const msgs = [{ role: "system", content: `${G.systemPrompt}\n\nContext passages:\n${ctx}` }, ...history, { role: "user", content: text }];
+        const onText = (rawSoFar) => { m.text = stripThink(rawSoFar); updateBubble(m); };
+        const t0 = Date.now();
+        let raw;
+        try { raw = await ollamaChat(msgs, st.abort.signal, onText); }
+        catch (e) {
+          // A cold model can take minutes to load on CPU and the connection may drop; it is loaded now, so retry once
+          if (!(e instanceof TypeError) || Date.now() - t0 < 20000 || st.abort.signal.aborted) throw e;
+          m.text = ""; m.phase = `The model was still loading; retrying with ${G.model}…`; updateBubble(m);
+          raw = await ollamaChat(msgs, st.abort.signal, onText);
+        }
+        m.text = stripThink(raw).trim();
+        if (!m.text) throw new Error("the model returned an empty answer");
+        m.meta = `${label} · ${G.model}`;
+      } catch (e) {
+        if (e.name === "AbortError") { m.text = (m.text ? m.text + "\n\n" : "") + "(stopped)"; m.meta = label; }
+        else { m.note = `${m.note ? m.note + " " : ""}LLM unavailable (${llmErr(e)}); showing an extractive answer instead.`; m.text = ""; await typeOut(m, compose(text, r.hits), st.abort.signal); m.meta = `${label} · extractive`; checkOllama(); }
+      }
+    } else { await typeOut(m, compose(text, r.hits), st.abort.signal); m.meta = `${label} · extractive`; }
+  } catch (e) { m.text = "Something went wrong: " + e.message; }
+  m.done = true; m.phase = ""; st.busy = false; st.abort = null; render();
+}
+function pageChat() {
+  const sc = state.chat.scope, docs = DOCS.filter((d) => d.status === "completed" && RAG.chunks.some((c) => c.doc === d.id));
+  return `<div class="page">${ph("Workspace", "AI Document Chat", "Ask questions across your documents. Answers come from your RAG pipeline and cite their sources.", `<a class="btn btn-s" href="#/pipeline">${I("layers")} Pipeline</a><button class="btn btn-s" data-act="newchat">${I("msg")} New chat</button>`)}
+  <div class="grid" style="grid-template-columns:280px minmax(0,1fr)" id="chatGrid"><div class="card glass" style="align-self:start"><div class="card-h"><div class="card-t sm">Scope (${sc.length ? sc.length + " selected" : "all documents"})</div></div><div class="card-c" style="max-height:60vh;overflow-y:auto">${docs.map((d) => `<label class="chk"><input type="checkbox" class="cbx" data-scope="${d.id}" ${sc.includes(d.id) ? "checked" : ""} style="margin-top:2px" /><span class="grow"><span class="sm trunc" style="display:block">${esc(d.filename)}</span><span class="xs muted">${title(d.type)}</span></span></label>`).join("") || '<p class="sm muted">No indexed documents yet.</p>'}</div></div>
+  ${chatPanel(sc, "main")}</div></div>`;
+}
+
+// ---- search
+function hl(text, query) {
+  let h = esc(text);
+  (query.toLowerCase().match(/[a-z0-9%$.]{3,}/g) || []).filter((w) => !STOP.has(w)).forEach((w) => { const st = stem(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); h = h.replace(new RegExp(`\\b(${st}\\w*)`, "gi"), "<mark>$1</mark>"); });
+  return h;
+}
+function scoreChips(h, mode) {
+  const parts = [];
+  if (mode === "hybrid") parts.push(`RRF ${h.score.toFixed(4)}`); else if (mode === "keyword") parts.push(`BM25 ${h.score.toFixed(2)}`); else parts.push(`cosine ${h.score.toFixed(3)}`);
+  if (mode === "hybrid") { parts.push(h.bm25Rank ? `BM25 #${h.bm25Rank}` : "BM25 —"); parts.push(h.denseRank ? `vector #${h.denseRank} (${h.sim.toFixed(2)})` : "vector —"); }
+  return parts.map((p) => `<span class="tag mono">${p}</span>`).join("");
+}
+async function doSearch(q) {
+  state.search = { q, loading: true, hits: [], mode: "", note: "" };
+  if (route().path === "/search") render();
+  const r = await retrieve(q, []);
+  if (state.search.q !== q) return;
+  state.search = { q, loading: false, hits: r.hits.length ? r.hits : [], mode: r.mode, note: r.note };
+  if (route().path === "/search") render();
+}
+function pageSearch(q) {
+  const query = q.get("q") || "";
+  if (query && state.search.q !== query) setTimeout(() => doSearch(query), 0);
+  const S = state.search, ready = query && S.q === query && !S.loading;
+  return `<div class="page" style="max-width:900px">${ph("Workspace", "Search", `Uses your RAG pipeline: ${MODE_LABEL[PIPE.retrieval.mode]}, top ${PIPE.retrieval.topK}.`)}
+  <form class="row" id="searchForm"><input class="field" style="height:42px" id="sq" value="${esc(query)}" placeholder="e.g. termination notice period, invoice INV-2041, breach notification" aria-label="Search query" /><button class="btn btn-p" style="height:42px">${I("search")} Search</button></form>
+  ${ready && S.note ? `<div class="warn-box mt">${esc(S.note)}</div>` : ""}
+  <div style="display:grid;gap:12px;margin-top:20px">${!query ? emptyState("search", "Search across every document", "Keyword and semantic results are fused with Reciprocal Rank Fusion.") : !ready ? `<div class="row muted sm">${I("loader", "spin")} Searching…</div>` : S.hits.length ? S.hits.map((h) => `<div class="card glass pad"><div class="row between wrap"><a href="#/documents/${h.chunk.doc}" class="row b">${I("file")}<span class="trunc">${esc(h.chunk.filename)}</span><span class="sm muted" style="font-weight:400">· page ${h.chunk.page}</span></a><span class="row wrap" style="gap:4px">${scoreChips(h, S.mode)}</span></div><p class="sm muted" style="margin-top:8px">${hl(h.chunk.text.slice(0, 420), query)}${h.chunk.text.length > 420 ? "…" : ""}</p></div>`).join("") : '<p class="sm muted">No results.</p>'}</div></div>`;
+}
+
+// ---- RAG pipeline page
+function pipeStatusHtml() {
+  const E = PIPE.embedding, G = PIPE.generation, R = PIPE.retrieval, o = state.ollama, emb = RAG.embed;
+  const nDocs = new Set(RAG.chunks.map((c) => c.doc)).size;
+  const chips = [pill("database", "var(--primary)", `${nDocs} docs · ${RAG.chunks.length} chunks indexed`)];
+  if (R.mode === "keyword" || E.provider === "none") chips.push(pill("info", "var(--muted)", "Vectors off (keyword only)"));
+  else if (emb.state === "ready") chips.push(pill("check", "var(--good)", `Vectors ready · ${emb.count}`));
+  else if (emb.state === "running") chips.push(pill("loader", "var(--primary)", `Embedding ${emb.done}/${emb.total}`, true));
+  else if (emb.state === "unavailable") chips.push(pill("alert", "var(--warning)", "Vectors unavailable"));
+  else chips.push(pill("clock", "var(--warning)", "Vectors not built yet"));
+  if (G.provider === "extractive") chips.push(pill("info", "var(--muted)", "Extractive answers (no LLM)"));
+  else if (o.status === "ok") chips.push(o.hasModel ? pill("check", "var(--good)", `Ollama connected · ${esc(G.model)}`) : pill("alert", "var(--warning)", `${esc(G.model)} not installed`));
+  else if (o.status === "error") chips.push(pill("xc", "var(--critical)", "Ollama unreachable"));
+  else chips.push(pill("loader", "var(--muted)", "Checking Ollama…", true));
+  const notes = [];
+  if (emb.state === "unavailable" && R.mode !== "keyword" && E.provider !== "none") notes.push(`Semantic retrieval is falling back to keyword search: ${esc(emb.reason)}.`);
+  if (G.provider === "ollama" && o.status === "ok" && !o.hasModel) notes.push(`The generation model isn't in Ollama. Run <code>ollama pull ${esc(G.model)}</code> or pick an installed model: ${o.models.map((m) => `<code>${esc(m)}</code>`).join(" ") || "none installed"}.`);
+  if (o.status === "error" && o.fileBlocked) notes.push(`Ollama rejects requests from pages opened as a <code>file://</code> path. Double-click <code>start-docintel.cmd</code> in this folder: it starts Ollama and opens <code>http://localhost:8765/docintel.html</code>. Until then, answers are extractive.`);
+  else if (o.status === "error") notes.push(`Can't reach Ollama at <code>${esc(base())}</code> (${esc(o.error)}). Ollama runs inside WSL Ubuntu and stops when Ubuntu stops: start DocIntel with <code>start-docintel.cmd</code>, or run <code>wsl -d Ubuntu -u root -- systemctl start ollama</code>. Answers fall back to extraction meanwhile.`);
+  if (!isLocalUrl(G.baseUrl) && G.provider === "ollama") notes.push(`This pipeline sends document passages and questions to <b>${esc(G.baseUrl)}</b>, which is not on this computer.`);
+  return `<div class="row wrap" style="gap:6px">${chips.join("")}</div>${notes.map((n) => `<div class="warn-box" style="margin-top:10px">${n}</div>`).join("")}`;
+}
+function updatePipeStatus() {
+  const el = document.getElementById("pipeStatus");
+  if (el) el.innerHTML = pipeStatusHtml();
+  const dl = document.getElementById("ollamaModels");
+  if (dl && state.ollama.models) dl.innerHTML = state.ollama.models.map((m) => `<option value="${esc(m)}"></option>`).join("");
+}
+function pagePipeline(q) {
+  if (q.get("import") === "1") setTimeout(() => { history.replaceState(null, "", "#/pipeline"); document.getElementById("pipeFile").click(); }, 200);
+  const C = PIPE.chunking, R = PIPE.retrieval, E = PIPE.embedding, G = PIPE.generation;
+  const vectorsOn = E.provider === "ollama" && R.mode !== "keyword";
+  const stages = [
+    ["inbox", "Ingest", "PDF text (pdf.js), DOCX (mammoth), TXT · MD · HTML · CSV"],
+    ["scissors", "Chunk", `${title(C.strategy)} · ${C.size} chars · ${C.overlap} overlap`],
+    ["database", "Index", `BM25 keyword${vectorsOn ? ` + ${esc(E.model)} vectors` : ""}`],
+    ["target", "Retrieve", `${MODE_LABEL[R.mode]} · top ${R.topK}${R.mode === "hybrid" ? ` · k=${R.rrfK}` : ""}`],
+    ["sparkles", "Generate", G.provider === "extractive" ? "Extractive answers (no LLM)" : `${esc(G.model)} · temp ${G.temperature} · ≤${G.maxTokens} tokens`],
+  ];
+  const sel = (id, opts, v) => `<select class="field" id="${id}" style="width:100%">${opts.map(([val, lab]) => `<option value="${val}" ${v === val ? "selected" : ""}>${lab}</option>`).join("")}</select>`;
+  const inp = (id, v, type = "text", extra = "") => `<input class="field" id="${id}" type="${type}" value="${esc(v)}" ${extra} />`;
+  return `<div class="page">${ph("Intelligence", "RAG pipeline", "How documents are chunked, indexed, retrieved and answered. Import a pipeline from a JSON file, tune it here, test retrieval, and export it to share.", `<button class="btn btn-p" data-act="importpipe">${I("fileUp")} Import pipeline</button><button class="btn btn-s" data-act="exportpipe">${I("download")} Export JSON</button>`)}
+  <div class="card glass pad"><div class="row between wrap" style="gap:12px"><div class="grow"><div class="xs muted">Active pipeline</div><div class="b" style="font-size:18px">${esc(PIPE.name)}</div>${PIPE.description ? `<div class="sm muted" style="margin-top:2px">${esc(PIPE.description)}</div>` : ""}</div><div class="row wrap"><button class="btn btn-s btn-sm" data-act="testconn">${I("plug")} Test connection</button>${vectorsOn ? `<button class="btn btn-s btn-sm" data-act="buildemb">${I("database")} Build vectors</button>` : ""}<button class="btn btn-s btn-sm" data-act="reindex">${I("refresh")} Re-index</button></div></div>
+    <div id="pipeStatus" style="margin-top:14px">${pipeStatusHtml()}</div></div>
+  <div class="flow mt" role="list" aria-label="Pipeline stages">${stages.map(([ic, t, d], i) => `${i ? `<div class="arrow" aria-hidden="true">${I("arrow")}</div>` : ""}<div class="stage glass" role="listitem"><div class="row"><span class="ico-box">${I(ic)}</span><div class="grow"><div class="stage-n">Step ${i + 1}</div><div class="b sm">${t}</div></div></div><div class="xs muted" style="margin-top:8px">${d}</div></div>`).join("")}</div>
+  <h2 class="xs b muted" style="text-transform:uppercase;letter-spacing:.12em;margin:24px 0 10px">Presets</h2>
+  <div class="grid g4" style="gap:12px">${Object.entries(PRESETS).map(([k, p]) => `<div class="preset glass"><div class="b sm">${esc(p.name)}</div><div class="xs muted grow">${esc(p.description)}</div><div><button class="btn btn-s btn-sm" data-preset="${k}" ${PIPE.name === p.name ? "disabled" : ""}>${PIPE.name === p.name ? "Active" : "Apply"}</button></div></div>`).join("")}</div>
+  <form id="pipeForm" class="mt2"><datalist id="ollamaModels">${(state.ollama.models || []).map((m) => `<option value="${esc(m)}"></option>`).join("")}</datalist>
+  <div class="grid g2">
+    <div class="card glass"><div class="card-h"><div class="card-t row">${I("scissors", "", "color:var(--primary)")} Chunking</div><div class="card-d">Page-aware splitting; chunk ids keep page numbers for citations.</div></div><div class="card-c form-grid">
+      <label class="fl full">Pipeline name ${inp("pf-name", PIPE.name, "text", 'maxlength="80"')}</label>
+      <label class="fl">Strategy ${sel("pf-strategy", [["recursive", "Recursive (paragraph → sentence)"], ["fixed", "Fixed-size window"]], C.strategy)}</label>
+      <label class="fl">Chunk size (chars) ${inp("pf-size", C.size, "number", 'min="200" max="4000" step="50"')}</label>
+      <label class="fl">Overlap (chars) ${inp("pf-overlap", C.overlap, "number", 'min="0" max="2000" step="10"')}</label></div></div>
+    <div class="card glass"><div class="card-h"><div class="card-t row">${I("target", "", "color:var(--primary)")} Retrieval</div><div class="card-d">Hybrid fuses BM25 and vector rankings with Reciprocal Rank Fusion.</div></div><div class="card-c form-grid">
+      <label class="fl">Mode ${sel("pf-mode", [["hybrid", "Hybrid (BM25 + vectors)"], ["keyword", "Keyword (BM25)"], ["semantic", "Semantic (vectors)"]], R.mode)}</label>
+      <label class="fl">Top K passages ${inp("pf-topk", R.topK, "number", 'min="1" max="12"')}</label>
+      <label class="fl">RRF k ${inp("pf-rrfk", R.rrfK, "number", 'min="1" max="200"')}</label>
+      <label class="fl">Min. relative score ${inp("pf-minrel", R.minRelative, "number", 'min="0" max="1" step="0.05"')}</label></div></div>
+    <div class="card glass"><div class="card-h"><div class="card-t row">${I("database", "", "color:var(--primary)")} Embeddings</div><div class="card-d">Vectors from an Ollama embedding model (e.g. <code>nomic-embed-text</code>); kept in memory.</div></div><div class="card-c form-grid">
+      <label class="fl">Provider ${sel("pf-eprov", [["ollama", "Ollama"], ["none", "None (keyword only)"]], E.provider)}</label>
+      <label class="fl">Model ${inp("pf-emodel", E.model, "text", 'list="ollamaModels"')}</label></div></div>
+    <div class="card glass"><div class="card-h"><div class="card-t row">${I("sparkles", "", "color:var(--primary)")} Generation</div><div class="card-d">Answers stream from Ollama's <code>/api/chat</code>; without it, answers are quoted from the passages.</div></div><div class="card-c form-grid">
+      <label class="fl">Provider ${sel("pf-gprov", [["ollama", "Ollama (local LLM)"], ["extractive", "Extractive (no LLM)"]], G.provider)}</label>
+      <label class="fl">Base URL ${inp("pf-base", G.baseUrl, "url")}</label>
+      <label class="fl">Model ${inp("pf-gmodel", G.model, "text", 'list="ollamaModels"')}</label>
+      <label class="fl">Temperature ${inp("pf-temp", G.temperature, "number", 'min="0" max="1.5" step="0.05"')}</label>
+      <label class="fl">Max answer tokens ${inp("pf-max", G.maxTokens, "number", 'min="32" max="4096" step="32"')}</label>
+      <label class="fl">Context window ${inp("pf-ctx", G.contextWindow, "number", 'min="1024" max="131072" step="1024"')}</label>
+      <label class="fl full" style="grid-template-columns:auto 1fr;align-items:center;color:var(--fg)"><input type="checkbox" class="cbx" id="pf-think" ${G.disableThinking ? "checked" : ""} /> Disable "thinking" for reasoning models (faster answers)</label>
+      <label class="fl full">System prompt <textarea class="field mono" id="pf-sys" rows="6">${esc(G.systemPrompt)}</textarea></label></div></div>
+  </div>
+  <div class="row mt" style="justify-content:flex-end"><button type="button" class="btn btn-g" data-act="resetpipe">Reset to default</button><button type="button" class="btn btn-s" data-act="discardpipe">Discard changes</button><button class="btn btn-p">${I("check")} Save pipeline</button></div></form>
+  <div class="card glass mt2"><div class="card-h"><div class="card-t row">${I("play", "", "color:var(--primary)")} Test retrieval</div><div class="card-d">Runs only the retrieval stages and shows each passage's scores.</div></div><div class="card-c">
+    <form class="row" id="pipeTestForm"><input class="field" id="pt-q" placeholder="e.g. liability cap" aria-label="Test query" /><button class="btn btn-p">${I("search")} Run</button></form><div id="pipeTestOut" style="display:grid;gap:8px;margin-top:12px"></div></div></div>
+  <div class="card glass mt"><div class="card-c pad"><details><summary class="b sm" style="cursor:pointer">${I("braces", "", "width:14px;height:14px;vertical-align:-2px")} Pipeline JSON (import/export format)</summary><pre class="code glass-subtle">${esc(JSON.stringify(PIPE, null, 2))}</pre><button class="btn btn-s btn-sm mt" data-act="copypipe">${I("copy")} Copy JSON</button></details></div></div></div>`;
+}
+function readPipeForm() {
+  const v = (id) => document.getElementById(id).value;
+  return {
+    name: v("pf-name"), description: PIPE.description,
+    chunking: { strategy: v("pf-strategy"), size: v("pf-size"), overlap: v("pf-overlap") },
+    retrieval: { mode: v("pf-mode"), topK: v("pf-topk"), rrfK: v("pf-rrfk"), minRelative: v("pf-minrel") },
+    embedding: { provider: v("pf-eprov"), model: v("pf-emodel") },
+    generation: { provider: v("pf-gprov"), baseUrl: v("pf-base"), model: v("pf-gmodel"), temperature: v("pf-temp"), maxTokens: v("pf-max"), contextWindow: v("pf-ctx"), disableThinking: document.getElementById("pf-think").checked, systemPrompt: v("pf-sys") },
+  };
+}
+async function applyPipeline(raw, source) {
+  let next;
+  try { next = validatePipeline(raw); } catch (e) { toast("error", source === "import" ? "Couldn't import pipeline" : "Invalid pipeline", e.message); return false; }
+  if (next.generation.provider === "ollama" && !isLocalUrl(next.generation.baseUrl) && next.generation.baseUrl !== PIPE.generation.baseUrl) {
+    const ok = await confirmDialog({ heading: "Use a remote model server?", body: `This pipeline sends your documents' passages and your questions to <b>${esc(next.generation.baseUrl)}</b>, which is not on this computer. Only continue if you trust that server.`, confirm: "Use this server", danger: false, icon: "alert" });
+    if (!ok) return false;
+  }
+  const chunkChanged = JSON.stringify(next.chunking) !== JSON.stringify(PIPE.chunking);
+  const connChanged = next.generation.baseUrl !== PIPE.generation.baseUrl || next.generation.model !== PIPE.generation.model || next.embedding.model !== PIPE.embedding.model;
+  PIPE = next;
+  STORE.set("pipeline", PIPE);
+  if (chunkChanged) rebuildIndex();
+  if (RAG.embed.state !== "running") RAG.embed = { state: "idle" };
+  audit(source === "import" ? "pipeline.import" : "pipeline.update", "pipeline", { name: PIPE.name });
+  render();
+  if (connChanged || state.ollama.status !== "ok") checkOllama();
+  toast("success", source === "import" ? `Imported “${PIPE.name}”` : "Pipeline saved", chunkChanged ? `Re-chunked into ${RAG.chunks.length} chunks` : MODE_LABEL[PIPE.retrieval.mode]);
+  return true;
+}
+async function runPipeTest(qtext) {
+  const out = document.getElementById("pipeTestOut");
+  if (!out || !qtext.trim()) return;
+  out.innerHTML = `<div class="row sm muted">${I("loader", "spin")} Retrieving…</div>`;
+  const r = await retrieve(qtext, []);
+  out.innerHTML = `${r.note ? `<div class="warn-box">${esc(r.note)}</div>` : ""}<div class="xs muted">${MODE_LABEL[r.mode]} · ${r.hits.length} passage(s)</div>` + (r.hits.length ? r.hits.map((h, i) => `<div class="glass-subtle" style="border-radius:12px;padding:10px 12px"><div class="row between wrap"><a href="#/documents/${h.chunk.doc}" class="b sm row"><span class="cite">${i + 1}</span><span class="trunc">${esc(h.chunk.filename)}</span><span class="muted" style="font-weight:400">· p.${h.chunk.page}</span></a><span class="row wrap" style="gap:4px">${scoreChips(h, r.mode)}</span></div><p class="xs muted" style="margin-top:6px">${hl(h.chunk.text.slice(0, 300), qtext)}${h.chunk.text.length > 300 ? "…" : ""}</p></div>`).join("") : '<p class="sm muted">No passages matched.</p>');
+}
+function exportPipeline() {
+  const blob = new Blob([JSON.stringify(PIPE, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${PIPE.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "pipeline"}.rag-pipeline.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast("success", "Pipeline exported", a.download);
+}
+
+// ---- remaining pages
+function pageRisk(q) {
+  const lvl = q.get("level") || "";
+  const sev = {}, cat = {}, reg = {}, pii = {};
+  DOCS.forEach((d) => { d.risks.forEach((r) => { sev[r.severity] = (sev[r.severity] || 0) + 1; cat[r.category] = (cat[r.category] || 0) + 1; if (r.regulation) reg[r.regulation] = (reg[r.regulation] || 0) + 1; }); d.pii.forEach((p) => (pii[p.t] = (pii[p.t] || 0) + p.n)); });
+  const docs = DOCS.filter((d) => d.level && (!lvl || d.level === lvl)).sort((a, b) => b.risk - a.risk);
+  return `<div class="page">${ph("Intelligence", "Risk &amp; Compliance Center", "Portfolio view of legal, financial, privacy and regulatory exposure across every analyzed document.")}
+  <div class="grid g4">${RISK_ORDER.map((k) => `<a href="#/risk${lvl === k ? "" : "?level=" + k}" class="card glass lift pad row" style="gap:16px"><span class="ico-box" style="width:44px;height:44px;background:var(--hair)">${I(RISK[k].i, "", `color:${RISK[k].c};width:20px;height:20px`)}</span><div><div class="num b" style="font-size:24px">${sev[k] || 0}</div><div class="xs muted">${RISK[k].l}-severity findings</div></div>${lvl === k ? '<span class="tag" style="margin-left:auto">Filtered</span>' : ""}</a>`).join("")}</div>
+  <div class="grid g3 mt">${[["shieldAlert", "By category", `${Object.values(sev).reduce((a, b) => a + b, 0)} findings in total`, cat, "No findings"], ["gavel", "Regulations referenced", "GDPR, HIPAA, PCI-DSS, SOX…", reg, "No regulatory findings"], ["finger", "Personal data exposure", "PII entities detected", pii, "No PII detected"]].map(([ic, t, d, data, e]) => `<div class="card glass"><div class="card-h"><div class="card-t row">${I(ic, "", "color:var(--primary)")} ${t}</div><div class="card-d">${d}</div></div><div class="card-c">${distBars(data, e)}</div></div>`).join("")}</div>
+  <div class="card glass mt"><div class="card-h"><div class="card-t">Documents by risk</div><div class="card-d">Sorted by risk score — open a document to review findings</div></div><div class="tbl-wrap"><table><thead><tr><th>Document</th><th>Risk</th><th>Top findings</th><th>PII</th><th>Review</th></tr></thead><tbody>
+  ${docs.length ? docs.map((d) => `<tr><td style="max-width:280px"><a href="#/documents/${d.id}" class="b trunc" style="display:block">${esc(d.filename)}</a><div class="xs muted">${title(d.type)} · ${d.risks.length} findings</div></td><td>${riskPill(d.level, d.risk)}</td><td><div class="row wrap" style="gap:4px">${d.risks.slice(0, 3).map((r) => `<span class="tag row" style="gap:4px">${I(RISK[r.severity].i, "", `color:${RISK[r.severity].c};width:12px;height:12px`)}${esc(r.title)}</span>`).join("")}</div></td><td class="num">${d.pii.reduce((n, p) => n + p.n, 0) || "—"}</td><td>${reviewPill(d.review) || '<span class="xs muted">—</span>'}</td></tr>`).join("") : `<tr><td colspan="5">${emptyState("shieldCheck", "No analyzed documents", "")}</td></tr>`}
+  </tbody></table></div></div></div>`;
+}
+function pageWorkflows() {
+  const opn = { eq: "=", gt: ">", in: "in", contains: "contains" };
+  return `<div class="page">${ph("Intelligence", "Workflow automation", "Rules evaluated after every analysis; external steps are handed to n8n in the full stack.", `<a class="btn btn-s" href="http://localhost:5678" target="_blank" rel="noreferrer">${I("ext")} Open n8n</a>`)}
+  <div class="grid g2">${RULES.map((r) => `<div class="card glass" style="${r.enabled ? "" : "opacity:.6"}"><div class="card-h row between" style="align-items:flex-start"><div><div class="card-t row">${I("zap", "", "color:var(--primary)")} ${esc(r.name)}</div><div class="card-d">${esc(r.desc)}</div></div><button class="btn btn-s btn-sm" data-toggle="${r.id}">${r.enabled ? "Disable" : "Enable"}</button></div>
+  <div class="card-c sm" style="display:grid;gap:8px"><div><span class="muted">On </span><span class="tag mono">${r.trigger}</span></div><div class="row wrap" style="gap:4px"><span class="muted">If ${r.match} of:</span>${r.conds.map(([f, o, v]) => `<span class="tag mono">${f} ${opn[o] || o} ${esc(v)}</span>`).join("")}</div><div class="row wrap" style="gap:4px"><span class="muted">Then:</span>${r.actions.map(([a, p]) => `<span class="tag" style="border-color:color-mix(in srgb,var(--seq) 45%,transparent)">${title(a)}${p ? ": " + esc(p) : ""}</span>`).join("")}</div></div></div>`).join("")}</div>
+  <h2 class="b" style="font-size:17px;margin:28px 0 12px">Recent runs</h2>
+  <div class="card glass tbl-wrap"><table><thead><tr><th>Rule</th><th>Document</th><th>Status</th><th>Actions</th><th>When</th></tr></thead><tbody>${RUNS.map((r) => { const d = byId(r.doc); return `<tr><td class="b">${esc(r.rule)}</td><td>${d ? `<a href="#/documents/${r.doc}" style="color:var(--primary)">${esc(d.filename)}</a>` : '<span class="muted">(deleted document)</span>'}</td><td>${pill("check", "var(--good)", title(r.status))}</td><td class="xs">${r.actions.join(", ")}</td><td class="xs muted">${fmtDate(r.at)}</td></tr>`; }).join("")}</tbody></table></div></div>`;
+}
+function pageEval() {
+  return `<div class="page">${ph("Governance", "RAG evaluation", "Ragas + DeepEval metrics judged by the local model in the full stack (sample results shown here).", `<button class="btn btn-p" data-act="runeval">${I("flask")} Run evaluation</button>`)}
+  ${EVALS.map((e) => `<div class="card glass mt"><div class="card-h row between wrap"><div class="card-t sm row">${e.status === "running" ? I("loader", "spin") : ""} Run ${e.id} · ${e.docs} document(s)</div><div class="row">${e.status === "completed" ? pill("check", "var(--good)", "Completed") : pill("loader", "var(--primary)", "Running", true)}<span class="xs muted">${fmtDate(e.at)}</span></div></div>
+  <div class="card-c">${e.status === "completed" ? `<div class="grid g4" style="gap:12px">${Object.entries(e.metrics).map(([k, v]) => `<div class="glass-subtle" style="border-radius:12px;padding:12px"><div class="num b" style="font-size:22px">${k === "samples" ? v : v.toFixed(3)}</div><div class="xs muted">${title(k)}</div>${k === "samples" ? "" : `<div class="bar-track" style="margin-top:8px;height:6px"><div class="bar-fill" style="height:6px;width:${v * 100}%"></div></div>`}</div>`).join("")}</div>
+  <details class="sm" style="margin-top:16px"><summary class="muted" style="cursor:pointer">Samples (${e.samples.length})</summary><div style="display:grid;gap:10px;margin-top:10px">${e.samples.map((s) => `<div class="glass-subtle" style="border-radius:12px;padding:12px"><div class="b">Q: ${esc(s.q)}</div><div class="muted" style="margin-top:4px">Reference: ${esc(s.ref)}</div><div style="margin-top:4px">A: ${esc(s.a)}</div><div class="row wrap" style="gap:4px;margin-top:8px">${Object.entries(s.sc).map(([k, v]) => `<span class="tag">${title(k)}: ${v.toFixed(2)}</span>`).join("")}</div></div>`).join("")}</div></details>` : `<div class="progress"><div style="width:45%"></div></div><p class="xs muted" style="margin-top:8px">Generating test set and scoring answers…</p>`}</div></div>`).join("")}</div>`;
+}
+function pageAudit() {
+  return `<div class="page">${ph("Governance", "Audit log", "Record of uploads, deletions, reviews, pipeline changes and evaluations in this browser session.")}
+  <div class="card glass tbl-wrap"><table><thead><tr><th>When</th><th>User</th><th>Action</th><th>Resource</th><th>Details</th></tr></thead><tbody>${[...AUDIT].sort((a, b) => b.at.localeCompare(a.at)).map((e) => `<tr><td class="xs muted" style="white-space:nowrap">${fmtDate(e.at)}</td><td class="b">${esc(e.u)}</td><td><span class="tag mono">${esc(e.a)}</span></td><td class="mono">${byId(e.r) ? `<a href="#/documents/${e.r}" style="color:var(--primary)">${esc(e.r)}</a>` : esc(e.r)}</td><td class="mono muted" style="max-width:360px" title="${esc(JSON.stringify(e.det))}"><div class="trunc">${e.det ? esc(JSON.stringify(e.det)) : "—"}</div></td></tr>`).join("")}</tbody></table></div></div>`;
+}
+function pageSystem() {
+  const svc = [["database", "PostgreSQL", "Metadata, results, audit"], ["radar", "Qdrant", "Vector search"], ["search", "Elasticsearch", "Keyword search (BM25)"], ["zap", "Redis", "Celery broker & results"], ["hdd", "MinIO", "Object storage (S3)"], ["bug", "ClamAV", "Malware scanning"], ["key", "Keycloak", "OIDC login + RBAC"], ["workflow", "n8n", "Workflow automation"]];
+  const consoles = [["server", "API docs (Swagger)", "http://localhost:8000/docs"], ["key", "Keycloak", "http://localhost:8080"], ["workflow", "n8n", "http://localhost:5678"], ["brain", "Langfuse", "http://localhost:3001"], ["hdd", "MinIO console", "http://localhost:9011"], ["radar", "Qdrant dashboard", "http://localhost:6333/dashboard"]];
+  const o = state.ollama, G = PIPE.generation;
+  return `<div class="page" style="max-width:1100px">${ph("Governance", "System health", "Live status of the local LLM; the other services run in the full Docker deployment.", `<button class="btn btn-s" data-act="testconn">${I("refresh")} Re-check</button><button class="btn btn-s" data-act="resetdemo" style="color:var(--critical)">${I("undo")} Reset demo data</button>`)}
+  <div class="card glass pad row wrap" style="gap:20px"><span class="logo" style="width:56px;height:56px;border-radius:16px">${I("brain", "", "width:28px;height:28px")}</span><div class="grow"><div class="sm muted">Local LLM (Ollama · ${esc(G.baseUrl)})</div><div class="b" style="font-size:20px">${esc(G.model)}</div><div class="row wrap" style="gap:4px;margin-top:6px">${(o.models || []).map((m) => `<span class="tag mono">${esc(m)}</span>`).join("") || '<span class="xs muted">No model list yet</span>'}</div></div>${o.status === "ok" ? (o.hasModel ? pill("check", "var(--good)", "Operational") : pill("alert", "var(--warning)", "Model missing")) : o.status === "error" ? pill("xc", "var(--critical)", "Unreachable") : pill("loader", "var(--muted)", "Checking", true)}</div>
+  <div class="grid g2 mt">${svc.map(([ic, n, r]) => `<div class="card glass pad row" style="gap:16px"><span class="ico-box">${I(ic)}</span><div class="grow"><div class="b">${n}</div><div class="xs muted">${r}</div></div>${pill("info", "var(--muted)", "Full stack")}</div>`).join("")}</div>
+  <div class="card glass mt"><div class="card-h"><div class="card-t">Service consoles</div><div class="card-d">Admin UIs for the platform components (docker-compose ports)</div></div><div class="card-c grid g3" style="gap:8px">${consoles.map(([ic, n, u]) => `<a href="${u}" target="_blank" rel="noreferrer" class="glass-subtle lift row" style="border-radius:12px;padding:12px">${I(ic, "", "color:var(--primary)")}<span class="b sm grow">${n}</span>${I("ext", "", "width:14px;height:14px;color:var(--muted)")}</a>`).join("")}</div></div></div>`;
+}
+
+// =============================================================== COMMAND PALETTE
+let palItems = [], palIdx = 0;
+function openPalette() { document.getElementById("overlay").classList.add("on"); const inp = document.getElementById("palInput"); inp.value = ""; palIdx = 0; renderPalette(); setTimeout(() => inp.focus(), 10); }
+function closePalette() { document.getElementById("overlay").classList.remove("on"); }
+function renderPalette() {
+  const q = document.getElementById("palInput").value.toLowerCase().trim();
+  const go = (h) => () => { location.hash = h; closePalette(); };
+  palItems = [
+    ...[["Upload documents", "upload", "#/documents?upload=1"], ["New AI chat", "msg", "#/chat"], ["Import RAG pipeline", "fileUp", "#/pipeline?import=1"]].filter(([l]) => !q || l.toLowerCase().includes(q)).map(([l, ic, h]) => ({ g: "Actions", l, ic, run: go(h) })),
+    ...(q ? [{ g: "Actions", l: `Search content for “${q}”`, ic: "search", run: go("#/search?q=" + encodeURIComponent(q)) }] : []),
+    ...NAV_ITEMS.filter((n) => !q || (n[1] + n[3]).toLowerCase().includes(q)).map((n) => ({ g: "Navigate", l: n[1], h: n[3], ic: n[2], run: go("#" + n[0]) })),
+    ...DOCS.filter((d) => !q || (d.filename + " " + (d.type || "")).toLowerCase().includes(q)).slice(0, 6).map((d) => ({ g: "Documents", l: d.filename, h: title(d.type), ic: "file", run: go("#/documents/" + d.id) })),
+  ];
+  palIdx = Math.min(palIdx, Math.max(0, palItems.length - 1));
+  let last = "";
+  document.getElementById("palList").innerHTML = palItems.length ? palItems.map((it, i) => { const hd = it.g !== last ? `<div class="pal-g">${it.g}</div>` : ""; last = it.g; return `${hd}<button class="pal-i ${i === palIdx ? "on" : ""}" data-pi="${i}"><span class="ico-box" style="width:28px;height:28px;border-radius:8px">${I(it.ic, "", "width:14px;height:14px")}</span><span class="grow"><span class="b sm trunc" style="display:block">${esc(it.l)}</span>${it.h ? `<span class="xs muted trunc" style="display:block">${esc(it.h)}</span>` : ""}</span></button>`; }).join("") : '<p class="sm muted" style="text-align:center;padding:24px">No results</p>';
+}
+
+// =============================================================== RENDER + EVENTS
+function render() {
+  const { path, q } = route();
+  let html;
+  if (path === "/") html = pageDashboard();
+  else if (path === "/documents") html = pageDocuments(q);
+  else if (path.startsWith("/documents/")) html = pageDoc(path.split("/")[2]);
+  else if (path === "/chat") html = pageChat();
+  else if (path === "/search") html = pageSearch(q);
+  else if (path === "/pipeline") html = pagePipeline(q);
+  else if (path === "/risk") html = pageRisk(q);
+  else if (path === "/workflows") html = pageWorkflows();
+  else if (path === "/evaluation") html = pageEval();
+  else if (path === "/audit") html = pageAudit();
+  else if (path === "/system") html = pageSystem();
+  else html = `<div class="page">${emptyState("search", "Page not found", "")}</div>`;
+  if (state.fileMode && !state.fileBannerOff) html = `<div class="page"><div class="warn-box row" style="margin-bottom:16px;gap:10px">${I("alert", "", "color:var(--warning)")}<span class="grow">This page was opened as a file, so it can't reach the local AI (Ollama). <b>Close this tab and double-click <code>start-docintel.cmd</code></b> in the same folder: it starts Ollama and opens DocIntel online. Until then, answers are quoted from your documents.</span><button class="btn btn-g btn-sm" data-act="hidefilebanner">Dismiss</button></div></div>` + html;
+  const main = document.getElementById("main");
+  const samePage = main.dataset.path === location.hash;
+  const y = window.scrollY;
+  main.innerHTML = html;
+  if (!samePage) { main.style.animation = "none"; void main.offsetWidth; main.style.animation = ""; window.scrollTo(0, 0); } else window.scrollTo(0, y);
+  main.dataset.path = location.hash;
+  renderSide(); renderTop();
+  const cb = document.getElementById("chatBody"); if (cb) cb.scrollTop = cb.scrollHeight;
+  const sa = document.getElementById("selAll"); if (sa) sa.indeterminate = sa.dataset.ind === "1";
+  ["ingestGrid", "sumGrid", "chatGrid"].forEach((g) => { const el = document.getElementById(g); if (el && innerWidth < 900) el.style.gridTemplateColumns = "1fr"; });
+}
+// Background updates must not wipe what the user is typing
+function softRender() {
+  const a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && document.getElementById("main").contains(a) && a.type !== "checkbox") return setTimeout(softRender, 1500);
+  render();
+}
+window.addEventListener("hashchange", () => { if (!route().path.startsWith("/documents/")) state.docTab = "summary"; document.getElementById("scrim").classList.remove("on"); render(); });
+window.addEventListener("resize", () => { clearTimeout(window.__rt); window.__rt = setTimeout(softRender, 150); });
+
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-act],[data-tab],[data-theme],[data-ask],[data-toggle],[data-pi],[data-del],[data-preset],#searchBtn,#menuBtn,#scrim,#drop");
+  if (!t) return;
+  const { path } = route(), docId = path.startsWith("/documents/") ? path.split("/")[2] : null, d = docId && byId(docId);
+  if (t.id === "searchBtn") return openPalette();
+  if (t.id === "menuBtn") { renderSide(true); document.getElementById("scrim").classList.add("on"); return; }
+  if (t.id === "scrim") { t.classList.remove("on"); return renderSide(); }
+  if (t.id === "drop") return document.getElementById("fileInput").click();
+  if (t.dataset.theme) return setTheme(t.dataset.theme);
+  if (t.dataset.tab) { state.docTab = t.dataset.tab; return render(); }
+  if (t.dataset.pi) return palItems[+t.dataset.pi].run();
+  if (t.dataset.del) return deleteFlow([t.dataset.del]);
+  if (t.dataset.preset) return applyPipeline(PRESETS[t.dataset.preset], "preset");
+  if (t.dataset.toggle) { const r = RULES.find((x) => x.id === t.dataset.toggle); r.enabled = !r.enabled; toast("success", `Rule ${r.enabled ? "enabled" : "disabled"}`, r.name); return render(); }
+  if (t.dataset.ask) { const key = path === "/chat" ? "main" : "doc"; return ask(key, key === "main" ? state.chat.scope : [docId], t.dataset.ask); }
+  const act = t.dataset.act;
+  if (act === "refresh") { toast("info", "Refreshed"); return render(); }
+  if (act === "bulkdel") return deleteFlow([...state.selected]);
+  if (act === "clearsel") { state.selected.clear(); return render(); }
+  if (act === "url") {
+    const u = document.getElementById("urlIn").value.trim();
+    if (!/^https?:\/\/[^/]+\.[^/]+/.test(u)) return toast("error", "Enter a valid http(s) URL");
+    try {
+      const r = await fetch(u);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const blob = await r.blob(), ct = r.headers.get("content-type") || "";
+      let name = decodeURIComponent(u.split("/").pop().split("?")[0] || "download");
+      if (!/\.[a-z0-9]{2,5}$/i.test(name)) name += ct.includes("pdf") ? ".pdf" : ct.includes("html") ? ".html" : ".txt";
+      document.getElementById("urlIn").value = "";
+      return processFile(new File([blob], name, { type: ct }), "url");
+    } catch (err) { return toast("error", "Couldn't fetch that URL", `${err.message}. Many sites block downloads from a browser page (CORS); the full backend fetches server-side.`); }
+  }
+  if (act === "newchat") { state.chat.msgs = []; return render(); }
+  if (act === "hidefilebanner") { state.fileBannerOff = true; return render(); }
+  if (act === "stopchat") { const st = t.dataset.key === "doc" ? state.docChat[docId] : state.chat; if (st && st.abort) st.abort.abort(); return; }
+  if (act === "runeval") { const ev = { id: "e" + (EVALS.length + 1), status: "running", docs: 3, at: nowIso(), metrics: {}, samples: [] }; EVALS.unshift(ev); audit("eval.start", ev.id, null); render(); setTimeout(() => { Object.assign(ev, { status: "completed", metrics: { ...EVALS[EVALS.length - 1].metrics, ragas_faithfulness: 0.9 + Math.random() * 0.08, samples: 5 }, samples: EVALS[EVALS.length - 1].samples }); toast("success", "Evaluation completed", "Scores sent to Langfuse (full stack)"); if (route().path === "/evaluation") render(); }, 4000); return; }
+  // pipeline actions
+  if (act === "importpipe") return document.getElementById("pipeFile").click();
+  if (act === "exportpipe") return exportPipeline();
+  if (act === "copypipe") { try { await navigator.clipboard.writeText(JSON.stringify(PIPE, null, 2)); toast("success", "Pipeline JSON copied"); } catch (err) { toast("error", "Copy failed", "Use Export JSON instead."); } return; }
+  if (act === "resetpipe") return applyPipeline(DEFAULT_PIPELINE, "preset");
+  if (act === "discardpipe") { render(); return toast("info", "Changes discarded"); }
+  if (act === "testconn") { const ok = await checkOllama(); render(); return toast(ok ? "success" : "error", ok ? "Ollama is reachable" : "Ollama is unreachable", ok ? `${state.ollama.models.length} model(s) installed` : state.ollama.fileBlocked ? "Your browser blocks file:// pages from calling Ollama; see the note on the RAG Pipeline page." : state.ollama.error); }
+  if (act === "buildemb") { RAG.embed = { state: "idle" }; const ok = await ensureEmbeddings(); return toast(ok ? "success" : "error", ok ? "Vectors ready" : "Couldn't build vectors", ok ? `${RAG.chunks.length} chunks embedded with ${PIPE.embedding.model}` : RAG.embed.reason); }
+  if (act === "reindex") { rebuildIndex(); RAG.embed = { state: "idle" }; render(); return toast("success", "Re-indexed", `${RAG.chunks.length} chunks`); }
+  if (act === "resetdemo") {
+    const ok = await confirmDialog({ heading: "Reset demo data?", body: "This permanently removes <b>all documents you uploaded</b> in this browser and restores the sample documents. Your pipeline settings are kept. This can't be undone.", confirm: "Reset data" });
+    if (!ok) return;
+    STORE.del("userdocs"); STORE.del("deleted"); location.hash = "#/"; location.reload(); return;
+  }
+  if (!d) return;
+  if (act === "approve" || act === "escalate") { d.review = act === "approve" ? "approved" : "escalated"; audit("document.review", d.id, { review_status: d.review }); persist(); toast("success", `Marked as ${title(d.review)}`); return render(); }
+  if (act === "reanalyze") { if (d.user && d.pageText.join("").trim()) { analyze(d); const n = runRules(d); persist(); render(); return toast("success", "Re-analyzed", `${RISK[d.level].l} risk${n ? ` · ${n} rule(s) fired` : ""}`); } return toast("info", "Re-analysis queued", "In the full stack: LangGraph classify → summarize ‖ extract ‖ risk ‖ PII"); }
+  if (act === "download") { if (d._blob) return window.open(d._blob, "_blank", "noopener"); return toast("info", "Original not available here", d.user ? "Originals aren't kept after a reload in standalone mode; the full stack stores them in MinIO." : "Sample documents have no original file."); }
+  if (act === "runwf") { const n = runRules(d); persist(); toast(n ? "success" : "info", n ? `${n} workflow rule(s) matched` : "No rules matched this document"); return render(); }
+  if (act === "aisum") return aiSummarize(d);
+});
+async function aiSummarize(d) {
+  if (state.aiSum[d.id]) return;
+  const s = (state.aiSum[d.id] = { text: "" });
+  render();
+  try {
+    const raw = await ollamaChat([
+      { role: "system", content: "You summarize documents faithfully for a busy reader. Never invent facts, names or numbers. Output a 3-4 sentence executive summary, then a blank line, then 4-6 key points, each on its own line starting with '- '. No headings and no preamble." },
+      { role: "user", content: `Document: ${d.filename}\n\n${d.pageText.join("\n\n").slice(0, 8000)}` },
+    ], undefined, (r) => { s.text = stripThink(r); const el = document.getElementById("aiSumLive"); if (el) el.textContent = s.text; }, { maxTokens: 600 });
+    const lines = stripThink(raw).trim().split("\n");
+    const isPt = (l) => /^\s*[-•*]\s+/.test(l);
+    const points = lines.filter(isPt).map((l) => l.replace(/^\s*[-•*]\s+/, "").trim()).filter(Boolean);
+    const exec = lines.filter((l) => !isPt(l)).join(" ").replace(/\s+/g, " ").trim();
+    if (!exec) throw new Error("the model returned an empty summary");
+    d.summary = { ...d.summary, exec, points: points.length ? points : d.summary.points, method: "llm", model: PIPE.generation.model };
+    persist();
+    toast("success", "AI summary ready", PIPE.generation.model);
+  } catch (e) { toast("error", "AI summary failed", llmErr(e)); checkOllama(); }
+  delete state.aiSum[d.id];
+  render();
+}
+document.addEventListener("change", async (e) => {
+  const t = e.target;
+  if (t.id === "fileInput") { const files = [...t.files]; t.value = ""; return ingest(files); }
+  if (t.id === "pipeFile") {
+    const f = t.files[0]; t.value = "";
+    if (!f) return;
+    if (f.size > 200 * 1024) return toast("error", "Couldn't import pipeline", "The file is larger than 200 KB; pipeline files are small JSON documents.");
+    let raw;
+    try { raw = JSON.parse(await f.text()); } catch (err) { return toast("error", "Couldn't import pipeline", `${f.name} isn't valid JSON (${err.message}).`); }
+    if (await applyPipeline(raw, "import") && route().path !== "/pipeline") location.hash = "#/pipeline";
+    return;
+  }
+  if (t.dataset.sel) { t.checked ? state.selected.add(t.dataset.sel) : state.selected.delete(t.dataset.sel); return render(); }
+  if (t.id === "selAll") { const list = filteredDocs(); if (t.checked) list.forEach((d) => state.selected.add(d.id)); else list.forEach((d) => state.selected.delete(d.id)); return render(); }
+  if (t.dataset.scope) { const id = t.dataset.scope, sc = state.chat.scope; t.checked ? sc.push(id) : sc.splice(sc.indexOf(id), 1); return render(); }
+  if (["ft", "fl", "fs"].includes(t.id)) { state.docFilter[{ ft: "type", fl: "level", fs: "status" }[t.id]] = t.value; return render(); }
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id === "fq") { state.docFilter.q = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById("fq"); el.focus(); el.setSelectionRange(pos, pos); }
+  if (e.target.id === "palInput") { palIdx = 0; renderPalette(); }
+});
+document.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.id === "searchForm") { const v = document.getElementById("sq").value.trim(); state.search = { q: null }; location.hash = "#/search?q=" + encodeURIComponent(v); if (route().path === "/search") render(); return; }
+  if (f.id === "pipeForm") return applyPipeline(readPipeForm(), "save");
+  if (f.id === "pipeTestForm") return runPipeTest(document.getElementById("pt-q").value);
+  const key = f.dataset.chatform;
+  if (!key) return;
+  const docId = route().path.split("/")[2];
+  ask(key, key === "main" ? state.chat.scope : [docId], document.getElementById("chatIn").value);
+});
+document.addEventListener("keydown", (e) => {
+  if (document.getElementById("modal").classList.contains("on")) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); document.getElementById("overlay").classList.contains("on") ? closePalette() : openPalette(); return; }
+  if (document.getElementById("overlay").classList.contains("on")) {
+    if (e.key === "Escape") closePalette();
+    else if (e.key === "ArrowDown") { e.preventDefault(); palIdx = Math.min(palIdx + 1, palItems.length - 1); renderPalette(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); palIdx = Math.max(palIdx - 1, 0); renderPalette(); }
+    else if (e.key === "Enter" && palItems[palIdx]) { e.preventDefault(); palItems[palIdx].run(); }
+    return;
+  }
+  if (e.target.id === "drop" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); document.getElementById("fileInput").click(); }
+  if (e.target.id === "chatIn" && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.target.form.requestSubmit(); }
+});
+document.getElementById("overlay").addEventListener("click", (e) => { if (e.target.id === "overlay") closePalette(); });
+const drop = () => document.getElementById("drop");
+document.addEventListener("dragover", (e) => { if (drop() && drop().contains(e.target)) { e.preventDefault(); drop().classList.add("over"); } });
+document.addEventListener("dragleave", (e) => { if (drop() && e.target === drop()) drop().classList.remove("over"); });
+document.addEventListener("drop", (e) => { if (drop() && drop().contains(e.target)) { e.preventDefault(); drop().classList.remove("over"); ingest(e.dataTransfer.files); } });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { try { if ((localStorage.getItem("di-theme") || "system") === "system") setTheme("system"); } catch (e) {} });
+document.getElementById("palIco").innerHTML = I("search", "", "color:var(--muted)");
+
+// Sample document that finishes "processing" shortly after the page opens
+const live = SAMPLE_DOCS.find((x) => x.id === "d8");
+setTimeout(function step() {
+  if (!live || live.status === "completed" || !DOCS.includes(live)) return;
+  live.progress = Math.min(100, live.progress + 7);
+  if (live.progress >= 100) {
+    Object.assign(live, { status: "completed", type: "report", level: "low", risk: 6.5, title: "Board meeting minutes — October 2026", confidence: 0.93, tags: ["board", "minutes"], summary: { exec: "Minutes of the October 2026 board meeting approving the FY27 budget and a new data-retention policy.", points: ["FY27 budget approved", "Data-retention policy adopted: delete customer data seven years after contract end", "Next meeting in January 2027"], entities: { organizations: ["Globex Corporation"] }, actions: ["Publish the retention policy"], sentiment: "positive" }, extracted: { schema: "GenericData", data: { title: "Board minutes", date: "2026-10-28" } } });
+    toast("success", "board-minutes-oct.docx analyzed", "Low risk · Report");
+  }
+  if (["/", "/documents", "/documents/d8"].includes(route().path)) softRender();
+  setTimeout(step, 2500);
+}, 2500);
+
+// Opened by double-clicking the file? Ollama rejects that origin, so switch to the localhost copy
+// served by start-docintel.cmd when it is running; otherwise explain how to get online.
+async function leaveFileMode() {
+  if (location.protocol !== "file:") return;
+  const target = "http://localhost:8765/docintel.html";
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 1500);
+  try {
+    await fetch(target, { mode: "no-cors", signal: ctl.signal });
+    location.replace(target + location.hash);
+  } catch (e) {
+    state.fileMode = true;
+    render();
+  } finally { clearTimeout(timer); }
+}
+
+rebuildIndex();
+render();
+leaveFileMode();
+checkOllama();
+</script>
+</body>
+</html>
