@@ -31,6 +31,7 @@ A self-hosted document intelligence platform. Ingest documents, OCR them, chat w
 | **Connectors** | `/integrations` → Connectors | Pull documents from **Google Drive** (service account, Google Docs/Sheets/Slides exported to PDF), **Microsoft 365** (SharePoint sites or OneDrive through Microsoft Graph, app-only credentials), an **IMAP mailbox** (attachments of unread mail), an **S3-compatible bucket** (AWS, R2, MinIO) or a **watched folder** (`./inbox/<name>`), polled every 5 minutes. Secrets are Fernet-encrypted at rest; n8n flows remain available for other sources (`infra/n8n/`). |
 | **ERP / CRM export** | `/integrations` → Export, document header | CSV/JSON export of every extracted field (`/api/integrations/exports/extracted.csv?doc_type=invoice`), per-document JSON, and an `export_webhook` workflow action that POSTs results to your system. |
 | **Public REST API** | `/integrations` → API keys | Create scoped keys (`dik_…`, stored hashed, never more than your own roles) and call any endpoint with `X-API-Key`. |
+| **Live datasets** | `docintel.html` → Data analysis → **Connect live data** | Keep a dataset in sync with its source: a **link** to a CSV, Excel or JSON file (Google Sheets, OneDrive, SharePoint, Dropbox and GitHub share links are converted to download links), a **REST API** that returns JSON (optional auth header; nested fields become columns such as `customer.name`), or a read-only **SQL query** on a connection an admin sets up in `LIVE_SQL_CONNECTIONS` (PostgreSQL, MySQL/MariaDB, SQL Server). The server fetches the data (`POST /api/live/link`, `/api/live/api`, `/api/live/sql`), so browser CORS rules don't apply and database credentials stay on the server. The page refreshes it on a schedule (every minute to every day) or on demand, and the dashboard, insights, pivot, search and chat pick up the new rows. Link and API fetches are SSRF-guarded on every redirect and size-capped; SQL accepts one `SELECT`/`WITH` statement and runs it in a read-only session with a timeout. Links and APIs need `documents:write`, SQL needs `data:query` (analyst, admin); refreshes are rate limited and audited. |
 
 ## Architecture
 
@@ -69,7 +70,7 @@ docker compose up -d --build
 
 The first build takes a while because torch, PaddleOCR and Docling are large (the backend image is ~4.7 GB). Python dependencies install from `backend/requirements.lock.txt`, a uv-resolved lock with CPU-only torch, so builds skip dependency resolution. MinIO no longer publishes community images, so `infra/minio/Dockerfile` builds it from the official source. On the first document, the embedding, PaddleOCR and Docling models download into cached volumes. The app starts with no data; a few made-up files for a smoke test are in `samples/`.
 
-**Standalone page:** `docintel.html` (start it with `start-docintel.cmd`) is a lightweight single-user client. It keeps documents in the browser and sends AI requests to this server's gateway (`/api/ai/chat`, `/api/ai/embed`), which holds the Anthropic key and applies auth, the model allow-list, rate limits and audit logging. Its sample documents are opt-in (Dashboard → *Load sample documents*). Its **Analytics** page lets you choose which documents to analyze: one, for that document's own analysis, or several to compare them. It can re-run or delete the chosen documents, *Reset analytics* puts back all documents, the last 30 days and the default charts, and *Download PDF report* saves the current analysis as a PDF built in the browser. With no analyzed documents, the page starts again from an empty state. Use the Next.js app for multi-user work.
+**Standalone page:** `docintel.html` (start it with `start-docintel.cmd`) is a lightweight single-user client. It keeps documents in the browser and sends AI requests to this server's gateway (`/api/ai/chat`, `/api/ai/embed`), which holds the Anthropic key and applies auth, the model allow-list, rate limits and audit logging. Its sample documents are opt-in (Dashboard → *Load sample documents*). Its **Analytics** page lets you choose which documents to analyze: one, for that document's own analysis, or several to compare them. It can re-run or delete the chosen documents, *Reset analytics* puts back all documents, the last 30 days and the default charts, and *Download PDF report* saves the current analysis as a PDF built in the browser. With no analyzed documents, the page starts again from an empty state. Its **Data analysis** page reads Excel and CSV files in the browser (rows and columns, insights, a dashboard you can rearrange, a pivot table and an AI write-up) and can connect **live datasets** from a link, a REST API or a SQL query through this server; automatic refreshes run while the page is open. Use the Next.js app for multi-user work.
 
 ### Hardware sizing
 
@@ -151,6 +152,8 @@ All settings are environment variables (see `.env.example` and `backend/app/conf
 - `CLAUDE_MODEL` (default `claude-opus-5-5`) and `CLAUDE_MODELS_ALLOWED`: the default model and the allow-list users may pick from (e.g. `claude-sonnet-5-5` or `claude-haiku-5-5` for lower cost and latency).
 - `CLAUDE_EFFORT_CHAT` / `CLAUDE_EFFORT_ANALYSIS` / `CLAUDE_EFFORT_FAST` (`low`/`medium`/`high`): reasoning depth per task; `CLAUDE_MAX_TOKENS`, `CLAUDE_TIMEOUT_S`, `CLAUDE_FALLBACKS`.
 - `AI_REQUESTS_PER_MINUTE` (per user) and `AI_MAX_INPUT_CHARS` (per gateway request): cost and abuse limits.
+- `LIVE_SQL_CONNECTIONS`: SQL databases that live datasets may query, as JSON, e.g. `{"sales":"postgresql+psycopg://reader:pass@db:5432/sales"}` (`mysql+pymysql://`, `mssql+pymssql://` also work; from Docker, a database on the host is `host.docker.internal`). Give each one a login that can only read. Users see the names, never the URLs. Restart the API after changing it (`docker compose up -d api`).
+- `LIVE_ALLOW_PRIVATE_URLS` (default `false`): live links and APIs on private networks are refused unless this is on. `LIVE_MAX_MB`, `LIVE_MAX_ROWS`, `LIVE_TIMEOUT_S` and `LIVE_REQUESTS_PER_MINUTE` cap each fetch and each user.
 - `EMBEDDING_MODEL`: any Sentence Transformers model. Delete the Qdrant collection after changing it, because vector sizes differ.
 - `CLAMAV_FAIL_CLOSED=true`: rejects files when ClamAV is unreachable. Use this in production.
 - `OCR_LANG`, `OCR_MIN_TEXT_CHARS`: PaddleOCR language, and the threshold below which a PDF page counts as scanned.
@@ -159,10 +162,11 @@ All settings are environment variables (see `.env.example` and `backend/app/conf
 
 ```
 backend/app
-  api/            FastAPI routers: documents, chat (SSE), search, workflows, evaluation, audit
+  api/            FastAPI routers: documents, chat (SSE), search, workflows, evaluation, audit, live datasets
   intelligence/   LangGraph analysis + chat graphs, prompts, schemas, deterministic risk rules
   services/       ingestion, parsing (Docling/PyMuPDF), ocr (OpenCV/PaddleOCR), embeddings,
-                  vectorstore (Qdrant), keyword_search (Elasticsearch), hybrid (RRF), llm (Claude / Anthropic SDK), connectors (Drive, M365, S3, IMAP, folder), storage (MinIO)
+                  vectorstore (Qdrant), keyword_search (Elasticsearch), hybrid (RRF), llm (Claude / Anthropic SDK), connectors (Drive, M365, S3, IMAP, folder), storage (MinIO),
+                  live_data (live links, REST APIs and read-only SQL for the Data analysis page)
   security/       Keycloak JWT auth, RBAC, document access control, rate limits, ClamAV, Presidio
   workflows/      condition evaluator + LangGraph workflow engine (n8n actions)
   evaluation/     Ragas + DeepEval runner, Langfuse scores
@@ -196,6 +200,6 @@ The production overlay (`docker-compose.prod.yml`) makes every secret mandatory,
 Still your responsibility before go-live:
 
 - **Validate on your own documents.** The test suites prove the code paths, not accuracy on your data. Upload a representative set, review/correct the extracted fields (the Evaluation page then reports field-level accuracy per document type) and run a golden-set RAG evaluation with real questions.
-- **Security review.** Run a penetration test and dependency scan, create real Keycloak users/groups, rotate secrets, back up Postgres/MinIO, and restrict outbound egress (admin-created `webhook` actions accept any URL).
+- **Security review.** Run a penetration test and dependency scan, create real Keycloak users/groups, rotate secrets, back up Postgres/MinIO, and restrict outbound egress (admin-created `webhook` actions accept any URL, and live datasets fetch public links and APIs that users enter).
 - **Data processing terms** with Anthropic for any personal or regulated data.
 - Schema changes use `create_all` plus additive column upgrades; add Alembic migrations before evolving the models further.

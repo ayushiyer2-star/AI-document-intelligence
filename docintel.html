@@ -367,6 +367,19 @@ mark{background:rgba(250,178,25,.35);color:inherit;border-radius:3px;padding:0 2
 .ds-mini i{display:block;width:100%;background:var(--seq);border-radius:3px 3px 0 0}
 .ds-list{display:grid;gap:10px}
 .ds-item{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px}
+.ds-item>.grow{min-width:0}
+@media (max-width:760px){.ds-item{flex-wrap:wrap;row-gap:10px}.ds-item>.grow{flex-basis:calc(100% - 60px)}.ds-item>.live-pill{margin-left:50px}.ds-item>.row{margin-left:auto}}
+/* live datasets */
+.live-pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap;color:var(--good);background:color-mix(in srgb,var(--good) 12%,transparent);border:1px solid color-mix(in srgb,var(--good) 30%,transparent)}
+.live-pill i{width:7px;height:7px;border-radius:50%;background:currentColor;animation:livePulse 2s ease-in-out infinite}
+.live-pill.bad{color:var(--critical);background:color-mix(in srgb,var(--critical) 12%,transparent);border-color:color-mix(in srgb,var(--critical) 30%,transparent)}
+.live-pill.bad i{animation:none}
+.live-pill.busy{color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,transparent);border-color:color-mix(in srgb,var(--primary) 30%,transparent)}
+.live-pill.busy i{animation-duration:.8s}
+@keyframes livePulse{50%{opacity:.25}}
+.live-strip{gap:12px;padding:10px 14px;border-radius:14px}
+.live-strip select.field{padding:4px 8px;font-size:12px;width:auto}
+@media (prefers-reduced-motion:reduce){.live-pill i{animation:none}}
 @media (max-width:900px){.ds-g2{grid-template-columns:minmax(0,1fr)}.ds-q{width:100%;margin-left:0}}
 /* knowledge graph */
 .graph-wrap{position:relative;height:calc(100vh - 250px);min-height:500px;border-radius:18px;overflow:hidden}
@@ -1344,15 +1357,15 @@ async function extractText(kind, buf) {
   return [];
 }
 function softRenderFor(d) { const p = route().path; if (p === "/" || p === "/documents" || p === "/documents/" + d.id || p === "/data" || p === "/data/" + d.id) softRender(); }
-async function processFile(file, source = "upload") {
+async function processFile(file, source = "upload", extra = null) {
   if (BLOCKED.test(file.name)) { toast("error", "Upload blocked", `${file.name}: executable file types are not allowed`); return; }
   if (file.size > 25 * 1024 * 1024) { toast("error", "File too large", `${file.name} is over the 25 MB limit of the standalone page`); return; }
   const t0 = performance.now();
   const buf = await file.arrayBuffer(), sha = await sha256(buf);
-  const dup = DOCS.find((x) => x.sha === sha);
+  const dup = source === "live" ? null : DOCS.find((x) => x.sha === sha); // a live dataset may start with the same rows as an upload
   if (dup) { if (source !== "folder") toast("info", "Duplicate skipped", `${file.name} is identical to ${dup.filename}`); return null; }
   const kind = kindOf(file.name, new Uint8Array(buf.slice(0, 8)));
-  const d = { id: "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), user: true, sha, filename: file.name, size: file.size, kind, source, status: "uploaded", progress: 0, pages: 0, ocr: false, ocrConf: null, type: null, risk: null, level: null, review: "none", tags: source === "scan" ? ["scanned"] : [], created: nowIso(), by: ME.username, title: null, confidence: null, summary: null, extracted: null, risks: [], pii: [], tables: [], pageText: [], indexed: false, note: null, _blob: URL.createObjectURL(file), _file: file };
+  const d = { id: "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), user: true, sha, filename: file.name, size: file.size, kind, source, status: "uploaded", progress: 0, pages: 0, ocr: false, ocrConf: null, type: null, risk: null, level: null, review: "none", tags: source === "scan" ? ["scanned"] : source === "live" ? ["live"] : [], created: nowIso(), by: ME.username, title: null, confidence: null, summary: null, extracted: null, risks: [], pii: [], tables: [], pageText: [], indexed: false, note: null, _blob: URL.createObjectURL(file), _file: file, ...(extra || {}) };
   DOCS.unshift(d); audit("document.upload", d.id, { filename: d.filename, source }); softRenderFor(d);
   IDB.put("files", d.id, file);
   const step = async (status, progress, ms) => { if (d.cancelled) throw new Error("cancelled"); d.status = status; d.progress = progress; softRenderFor(d); await sleep(ms); };
@@ -5124,19 +5137,22 @@ const DS_TABS = [["dashboard", "dashboard", "Dashboard"], ["insights", "sparkles
 function dsItem(d) {
   const m = d.dsMeta, proc = PROCESSING.includes(d.status), rows = m ? m.sheets.reduce((n, s) => n + s.rows, 0) : 0;
   const meta = m ? `${m.sheets.length} sheet${m.sheets.length === 1 ? "" : "s"} · ${rows.toLocaleString()} rows · ${m.sheets[0].cols} columns${m.sheets.length > 1 ? " in the first sheet" : ""}` : d.status === "failed" ? esc(d.error || "Couldn't be read") : proc ? `${title(d.status)}…` : "Added before data analysis existed; open it to read the rows";
-  return `<div class="card glass ds-item"><span class="ext">${esc(dsExt(d.filename).slice(0, 4))}</span><div class="grow"><a href="#/data/${d.id}" class="b sm trunc" style="display:block">${esc(d.filename)}</a><div class="xs muted trunc" style="margin-top:2px">${meta} · ${fmtBytes(d.size)} · ${relTime(d.created)}</div>${proc ? `<div class="progress" style="margin-top:8px;max-width:260px"><div style="width:${d.progress}%"></div></div>` : ""}</div>
-    ${d.status === "failed" ? statusPill("failed") : ""}<div class="row" style="gap:4px">${d.status === "completed" ? `<a class="btn btn-s btn-sm" href="#/data/${d.id}">${I("chart")} Open</a>` : ""}<button class="icon-btn" data-del="${d.id}" aria-label="Delete ${esc(d.filename)}" title="Delete">${I("trash")}</button></div></div>`;
+  const L = d.live, busy = L && LIVE.busy[d.id];
+  const when = L ? `${liveFrom(L)} · updated ${L.lastAt ? relTime(L.lastAt) : "never"}` : `${fmtBytes(d.size)} · ${relTime(d.created)}`;
+  return `<div class="card glass ds-item"><span class="ext">${L ? I("activity", "", "width:16px;height:16px") : esc(dsExt(d.filename).slice(0, 4))}</span><div class="grow"><a href="#/data/${d.id}" class="b sm trunc" style="display:block">${esc(d.filename)}</a><div class="xs muted trunc" style="margin-top:2px">${meta} · ${esc(when)}</div>${proc ? `<div class="progress" style="margin-top:8px;max-width:260px"><div style="width:${d.progress}%"></div></div>` : ""}</div>
+    ${L ? liveBadge(d) : d.status === "failed" ? statusPill("failed") : ""}<div class="row" style="gap:4px">${L && !proc ? `<button type="button" class="icon-btn" data-ds="live-refresh" data-id="${d.id}" aria-label="Refresh ${esc(d.filename)} now" title="Refresh now" ${busy ? "disabled" : ""}>${I(busy ? "loader" : "refresh", busy ? "spin" : "")}</button>` : ""}${d.status === "completed" ? `<a class="btn btn-s btn-sm" href="#/data/${d.id}">${I("chart")} Open</a>` : ""}<button class="icon-btn" data-del="${d.id}" aria-label="Delete ${esc(d.filename)}" title="Delete">${I("trash")}</button></div></div>`;
 }
-function pageData() {
+function pageData(q) {
   const sets = DOCS.filter(dsIsSheet).sort((a, b) => b.created.localeCompare(a.created));
-  return `<div class="page">${ph("Workspace", "Data analysis", "Upload Excel or CSV files to see every row and column, get insights worked out for you, and build a dashboard you can rearrange.", `<button class="btn btn-s" data-ds="sample">${I("sparkles")} Try sample sales data</button>`)}
+  if (q && q.get("live") === "1") setTimeout(() => { history.replaceState(null, "", "#/data"); if (!LIVE.draft) liveDialog(null); }, 150);
+  return `<div class="page">${ph("Workspace", "Data analysis", "Upload Excel or CSV files, or connect live data from a link, an API or a SQL database, to see every row and column, get insights worked out for you, and build a dashboard you can rearrange.", `<button class="btn btn-s" data-ds="live-new">${I("activity")} Connect live data</button><button class="btn btn-s" data-ds="sample">${I("sparkles")} Try sample sales data</button>`)}
   <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)" id="dsIntro">
     <div class="drop glass" id="dsDrop" role="button" tabindex="0" data-ds="pick" aria-label="Upload Excel or CSV files"><div class="drop-ico">${I("table")}</div><div class="b" style="margin-top:16px">Drop Excel or CSV files here, or click to browse</div><div class="xs muted" style="margin-top:4px">XLSX · XLSM · CSV · TSV, up to 25 MB &nbsp;·&nbsp; every sheet, first 100,000 rows each &nbsp;·&nbsp; read in this browser</div></div>
-    <div class="card glass pad" style="display:grid;gap:10px;align-content:start"><div class="b row">${I("sparkles", "", "color:var(--primary)")} What you get</div><ul class="sm muted" style="padding-left:18px;display:grid;gap:6px;line-height:1.45"><li>Every row and column, with sorting, search and filters</li><li>Column types, blanks, duplicates and unusual values found for you</li><li>Insights: totals, top contributors, trends, gaps and correlations</li><li>A dashboard you can change, and a pivot table</li><li>Chat with the data, plus an AI-written analysis from your local model</li></ul></div>
+    <div class="card glass pad" style="display:grid;gap:10px;align-content:start"><div class="b row">${I("sparkles", "", "color:var(--primary)")} What you get</div><ul class="sm muted" style="padding-left:18px;display:grid;gap:6px;line-height:1.45"><li>Every row and column, with sorting, search and filters</li><li>Column types, blanks, duplicates and unusual values found for you</li><li>Insights: totals, top contributors, trends, gaps and correlations</li><li>A dashboard you can change, and a pivot table</li><li>Live data that refreshes itself from a Google Sheet, a CSV or Excel link, a REST API or a SQL query</li><li>Chat with the data, plus an AI-written analysis from Claude</li></ul></div>
   </div>
   <input type="file" id="dsFile" hidden multiple accept="${DS_ACCEPT}" />
   <h2 class="xs b muted" style="text-transform:uppercase;letter-spacing:.12em;margin:28px 0 12px">Your datasets</h2>
-  ${sets.length ? `<div class="ds-list">${sets.map(dsItem).join("")}</div>` : `<div class="card glass">${emptyState("table", "No datasets yet", "Upload an Excel or CSV file, or try the sample sales data.", `<button class="btn btn-p btn-sm mt" data-ds="sample">${I("sparkles")} Try sample sales data</button>`)}</div>`}</div>`;
+  ${sets.length ? `<div class="ds-list">${sets.map(dsItem).join("")}</div>` : `<div class="card glass">${emptyState("table", "No datasets yet", "Upload an Excel or CSV file, connect live data, or try the sample sales data.", `<div class="row wrap mt" style="gap:8px;justify-content:center"><button class="btn btn-p btn-sm" data-ds="live-new">${I("activity")} Connect live data</button><button class="btn btn-s btn-sm" data-ds="sample">${I("sparkles")} Try sample sales data</button></div>`)}</div>`}</div>`;
 }
 function dsDashboardTab(d, si, S, idx) {
   const L = dsLayout(d.id, si, S), edit = DS.edit === d.id + ":" + si, saved =STORE.get(`dash-${d.id}-${si}`, null) != null;
@@ -5150,7 +5166,7 @@ function dsInsightsTab(d, si, S, V, idx) {
   const list = dsInsightsFor(S, V), ai = d.dataAi && d.dataAi[si], live = DS.ai[d.id + ":" + si], G = PIPE.generation, llm = G.provider === "claude";
   const tag = (x) => (x.tone === "warn" ? `<span class="pill" style="margin-left:auto">${I("alert", "", "color:var(--warning)")}Check</span>` : x.tone === "good" ? `<span class="pill" style="margin-left:auto">${I("check", "", "color:var(--good)")}Looks clean</span>` : "");
   return `<p class="sm muted" style="margin-bottom:14px">Worked out from ${idx.length === S.rows.length ? "all" : "the filtered"} ${idx.length.toLocaleString()} rows; they update when you change the filters.</p>
-  <div class="card glass"><div class="card-h row between wrap" style="gap:10px;align-items:flex-start"><div style="min-width:0"><div class="card-t row" style="gap:8px">${I("bot", "", "color:var(--primary)")} AI analysis</div><div class="card-d">${ai ? `Written by ${esc(ai.model)} ${relTime(ai.at)} from ${ai.rows.toLocaleString()} rows${ai.filtered ? " (filtered)" : ""}` : "Claude reads the column profiles, the insights below and a sample of rows, and writes up what stands out"}</div></div>
+  <div class="card glass"><div class="card-h row between wrap" style="gap:10px;align-items:flex-start"><div style="min-width:0"><div class="card-t row" style="gap:8px">${I("bot", "", "color:var(--primary)")} AI analysis</div><div class="card-d">${ai ? `Written by ${esc(ai.model)} ${relTime(ai.at)} from ${ai.rows.toLocaleString()} rows${ai.filtered ? " (filtered)" : ""}${d.live && d.live.changedAt && d.live.changedAt > ai.at ? `. <span style="color:var(--warning)">The live data has changed since; write it again to include the new rows</span>` : ""}` : "Claude reads the column profiles, the insights below and a sample of rows, and writes up what stands out"}</div></div>
     <div class="row wrap" style="gap:8px">${llm ? `<button type="button" class="btn btn-g btn-sm" data-x="model-pick" title="Change the model">${I("cpu")} ${esc(modelName(G.model))}</button>` : ""}${live ? `<button type="button" class="btn btn-s btn-sm" data-ds="ai-stop">${I("stop")} Stop</button>` : `<button type="button" class="btn btn-p btn-sm" data-ds="ai" ${llm ? "" : "disabled"}>${I("sparkles")} ${ai ? "Write it again" : "Write an AI analysis"}</button>`}</div></div>
     <div class="card-c sm" style="line-height:1.6">${live ? `<div class="note-box"><div class="b row" style="margin-bottom:6px">${I("loader", "spin")} ${live.text ? "Writing" : "Waiting for"} ${esc(modelName(G.model))}…</div><pre id="dsAiLive" style="white-space:pre-wrap;font-family:inherit">${esc(live.text)}</pre></div>` : ai ? `<div style="white-space:pre-wrap">${esc(ai.text)}</div>` : llm ? `<p class="muted">Not written yet. The column profiles and a row sample go to Claude through your DocIntel server; the full file stays in this browser.</p>` : `<p class="muted">The RAG pipeline is in extractive mode (no LLM). Choose a Claude model on the RAG Pipeline page to use this.</p>`}</div></div>
   <div class="grid g2 ds-g2 mt">${list.map((x, i) => `<div class="card glass ds-ins ${x.tone}"><span class="ico-box">${I(x.icon)}</span><div class="grow"><div class="row" style="gap:8px;align-items:flex-start"><div class="b sm">${esc(x.title)}</div>${tag(x)}</div><p class="sm" style="margin-top:6px;line-height:1.55">${esc(x.text)}</p>${x.chart || x.filter ? `<div class="row wrap" style="gap:6px;margin-top:12px">${x.chart ? `<button type="button" class="btn btn-s btn-sm" data-ds="ins-add" data-i="${i}">${I("plus")} Add chart to dashboard</button>` : ""}${x.filter ? `<button type="button" class="btn btn-g btn-sm" data-ds="ins-rows" data-i="${i}">${I("eye")} Show these rows</button>` : ""}</div>` : ""}</div></div>`).join("")}</div>`;
@@ -5159,8 +5175,8 @@ function pageDataset(id, q) {
   const d = byId(id), back = `<a href="#/data" class="row xs muted" style="gap:4px;margin-bottom:8px;width:fit-content">${I("left", "", "width:14px;height:14px")} All datasets</a>`;
   if (!d) return `<div class="page">${back}${emptyState("table", "Dataset not found", "It may have been deleted.", `<a href="#/data" class="btn btn-s mt">Back to data analysis</a>`)}</div>`;
   const m = d.dsMeta, rows = m ? m.sheets.reduce((n, s) => n + s.rows, 0) : null;
-  const head = (extra = "") => `${back}<div class="row wrap between" style="gap:12px;align-items:flex-start"><div class="grow"><h1 class="title trunc" style="font-size:24px">${esc(d.filename)}</h1><div class="row wrap sm muted" style="gap:12px;margin-top:6px">${m ? `<span>${m.sheets.length} sheet${m.sheets.length === 1 ? "" : "s"}</span><span>${rows.toLocaleString()} rows in all</span>` : ""}<span>${fmtBytes(d.size)}</span><span>uploaded ${relTime(d.created)}</span>${d.level ? riskPill(d.level, d.risk) : ""}</div></div>
-    <div class="row wrap" style="gap:8px">${extra}<a class="btn btn-s btn-sm" href="#/documents/${d.id}" title="Summary, chat, risk and PII checks, approvals">${I("file")} Document view</a><button type="button" class="btn btn-s btn-sm" data-del="${d.id}" style="color:var(--critical)">${I("trash")} Delete</button></div></div>`;
+  const head = (extra = "") => `${back}<div class="row wrap between" style="gap:12px;align-items:flex-start"><div class="grow" style="min-width:min(100%,300px)"><h1 class="title trunc" style="font-size:24px">${esc(d.filename)}</h1><div class="row wrap sm muted" style="gap:12px;margin-top:6px">${m ? `<span>${m.sheets.length} sheet${m.sheets.length === 1 ? "" : "s"}</span><span>${rows.toLocaleString()} rows in all</span>` : ""}<span>${fmtBytes(d.size)}</span><span>${d.live ? "connected" : "uploaded"} ${relTime(d.created)}</span>${d.level ? riskPill(d.level, d.risk) : ""}</div></div>
+    <div class="row wrap" style="gap:8px">${d.live ? liveButtons(d) : ""}${extra}<a class="btn btn-s btn-sm" href="#/documents/${d.id}" title="Summary, chat, risk and PII checks, approvals">${I("file")} Document view</a><button type="button" class="btn btn-s btn-sm" data-del="${d.id}" style="color:var(--critical)">${I("trash")} Delete</button></div></div>${d.live ? liveStrip(d) : ""}`;
   if (PROCESSING.includes(d.status)) return `<div class="page">${head()}<div class="card glass pad mt row" style="gap:16px">${I("loader", "spin", "color:var(--primary);width:20px;height:20px")}<div class="grow"><div class="b sm">${title(d.status)}…</div><div class="progress" style="margin-top:8px"><div style="width:${d.progress}%"></div></div></div></div></div>`;
   if (d.status === "failed") return `<div class="page">${head()}<div class="warn-box mt">${I("alert", "", "width:14px;height:14px;vertical-align:-2px;color:var(--critical)")} ${esc(d.error || "This file couldn't be read.")}</div></div>`;
   const ds = DS.cache[id];
@@ -5256,6 +5272,220 @@ async function dsAi(d, si) {
   if (route().path === "/data/" + d.id) softRender();
 }
 
+// ---- live datasets: a link (CSV, Excel, Google Sheets…), a REST API (JSON) or a read-only SQL query. The DocIntel
+// server fetches the data (so browser CORS rules don't apply and SQL credentials never reach this page) and this page
+// re-fetches it on a timer while it's open; new rows flow into the dashboard, insights, pivot, search and chat.
+const LIVE_EVERY = [[0, "Only when I click Refresh"], [1, "Every minute"], [5, "Every 5 minutes"], [15, "Every 15 minutes"], [60, "Every hour"], [360, "Every 6 hours"], [1440, "Every day"]];
+const LIVE_KINDS = [["link", "Link", "link"], ["api", "REST API", "braces"], ["sql", "SQL query", "database"]];
+const LIVE = { busy: {}, conns: null, connsErr: "", connsLoading: false, draft: null };
+const liveEveryText = (m) => (!m ? "refreshes when you click Refresh" : m < 60 ? `refreshes every ${m === 1 ? "minute" : m + " minutes"}` : m < 1440 ? `refreshes every ${m === 60 ? "hour" : m / 60 + " hours"}` : "refreshes every day");
+const liveHost = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return "the link"; } };
+const liveFrom = (L) => (L.kind === "sql" ? `SQL connection “${L.conn}”` : L.kind === "api" ? `the API at ${liveHost(L.url)}` : liveHost(L.url));
+const liveRows = (d) => (d.dsMeta ? d.dsMeta.sheets.reduce((n, s) => n + s.rows, 0) : 0);
+const liveSafeName = (s) => String(s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Live data";
+const liveFile = (buf, name, ext) => new File([buf], `${name}.${ext}`, { type: ext === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "text/csv" });
+// when the next automatic refresh is due (ms), or null; failing sources are retried at most every 5 minutes
+function liveNext(d) { const L = d.live; if (!L || !L.every) return null; const last = Date.parse(L.lastTry || L.lastAt || d.created) || Date.now(); return last + (L.err ? Math.max(L.every, 5) : L.every) * 60000; }
+async function liveError(r) {
+  let msg = "";
+  try { const j = await r.json(); msg = typeof j.detail === "string" ? j.detail : j.detail ? JSON.stringify(j.detail) : ""; } catch (e) {}
+  if (r.status === 422 && msg) return new Error(msg);
+  if (r.status === 401 || r.status === 403) return new Error(`the DocIntel server refused the request (HTTP ${r.status}). With sign-in on, add an API key with analyst access under RAG Pipeline → Connection`);
+  if (r.status === 404) return new Error("this DocIntel server doesn't have live datasets yet. Update it with: docker compose up -d --build api worker");
+  return new Error(msg || `DocIntel server HTTP ${r.status}`);
+}
+async function liveFetch(L) {
+  const path = { link: "/api/live/link", api: "/api/live/api", sql: "/api/live/sql" }[L.kind];
+  const body = L.kind === "sql" ? { connection: L.conn, query: L.query } : L.kind === "api" ? { url: L.url, header_name: L.hName || null, header_value: L.hName ? L.hValue || "" : null, records_path: L.path || null } : { url: L.url };
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 150000);
+  try {
+    const r = await fetch(base() + path, { method: "POST", headers: apiHeaders(), body: JSON.stringify(body), signal: ctl.signal });
+    if (!r.ok) throw await liveError(r);
+    const j = await r.json(), bin = atob(String(j.data_b64 || "")), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    if (u.length > 25 * 1024 * 1024) throw new Error("the data is over the 25 MB this page can analyze; narrow the query or pick fewer columns");
+    return { ext: j.ext === "xlsx" ? "xlsx" : "csv", buf: u.buffer, rows: Number.isFinite(j.rows) ? j.rows : null, truncated: !!j.truncated, source: String(j.source || ""), note: String(j.note || "") };
+  } catch (e) {
+    if (e.name === "AbortError") throw new Error("the DocIntel server didn't answer within 2.5 minutes");
+    if (e instanceof TypeError) throw new Error(location.protocol === "file:" ? "your browser blocks requests from a file:// page; open DocIntel through start-docintel.cmd" : `no answer from the DocIntel server at ${base()}; check that it is running`);
+    throw e;
+  } finally { clearTimeout(timer); }
+}
+// put freshly fetched data into an existing live dataset; returns true when the data changed
+async function liveApply(d, res, manual) {
+  const L = d.live, sha = await sha256(res.buf);
+  Object.assign(L, { lastAt: nowIso(), err: null, errAt: null, fails: 0, source: res.source, truncated: res.truncated });
+  if (sha === d.sha && d.status === "completed") { if (manual) toast("info", "Already up to date", `${d.filename} has no new data`); return false; }
+  const before = liveRows(d), heads = JSON.stringify((d.dsMeta ? d.dsMeta.sheets : []).map((s) => s.header));
+  const file = liveFile(res.buf, d.filename.replace(/\.[^.]+$/, ""), res.ext), oldName = d.filename;
+  d.filename = file.name; // the parser picks CSV or Excel by the extension
+  let pages;
+  try { pages = await dsIngest(d, res.buf); } catch (e) { d.filename = oldName; throw e; }
+  Object.assign(d, { sha, size: file.size, _file: file, pageText: pages, pages: d.dsMeta.sheets.length, indexed: true, kind: "sheet", status: "completed", progress: 100, error: null, note: null });
+  IDB.put("files", d.id, file);
+  if (JSON.stringify(d.dsMeta.sheets.map((s) => s.header)) !== heads) Object.keys(DS.view).forEach((k) => k.startsWith(d.id + ":") && delete DS.view[k]);
+  rebuildIndex();
+  if (PIPE.retrieval.mode !== "keyword" && PIPE.embedding.provider === "server") ensureEmbeddings();
+  analyze(d);
+  const after = liveRows(d);
+  Object.assign(L, { changedAt: nowIso(), delta: after - before, rows: after });
+  audit("dataset.live_refresh", d.id, { rows: after, change: after - before, source: res.source });
+  if (manual) toast("success", "Live data updated", `${d.filename}: ${after.toLocaleString()} rows${before && after !== before ? ` (${after > before ? "+" : ""}${(after - before).toLocaleString()})` : ", with changed values"}`);
+  return true;
+}
+function liveSoft(d) { const p = route().path; if (p === "/data" || p === "/data/" + d.id) softRender(); }
+async function liveRefresh(d, manual = false) {
+  const L = d.live;
+  if (!L || LIVE.busy[d.id] || d.cancelled || !DOCS.includes(d) || PROCESSING.includes(d.status)) return;
+  LIVE.busy[d.id] = true; L.lastTry = nowIso(); liveSoft(d);
+  try { await liveApply(d, await liveFetch(L), manual); }
+  catch (e) {
+    const msg = dsCap(String(e.message || e)), same = L.err === msg;
+    Object.assign(L, { err: msg, errAt: nowIso(), fails: (L.fails || 0) + 1 });
+    if (manual || !same) toast("error", `Couldn't refresh ${d.filename}`, msg); // a source that keeps failing the same way toasts once
+  }
+  delete LIVE.busy[d.id]; persist(); liveSoft(d);
+}
+function liveTick() {
+  const now = Date.now();
+  for (const d of DOCS) {
+    if (!d.live || LIVE.busy[d.id] || !["completed", "failed"].includes(d.status)) continue;
+    const due = liveNext(d);
+    if (due && now >= due) liveRefresh(d);
+  }
+}
+setInterval(liveTick, 15000); setTimeout(liveTick, 3000);
+
+// ---- the "Connect live data" / "Change source" dialog
+function liveDialog(d) {
+  const L = d && d.live;
+  LIVE.draft = L ? { id: d.id, name: d.filename.replace(/\.[^.]+$/, ""), kind: L.kind, url: L.url || "", hName: L.hName || "", hValue: L.hValue || "", path: L.path || "", conn: L.conn || "", query: L.query || "", every: L.every ?? 5, err: "", busy: false }
+    : { id: null, name: "", kind: "link", url: "", hName: "", hValue: "", path: "", conn: "", query: "", every: 5, err: "", busy: false };
+  if (!LIVE.connsLoading) { LIVE.conns = null; LIVE.connsErr = ""; } // an admin may have added connections since
+  drawLiveDialog("lv-name");
+}
+function liveDraftRead() {
+  const A = LIVE.draft; if (!A) return;
+  const v = (id) => { const el = document.getElementById(id); return el ? el.value : null; };
+  [["name", "lv-name"], ["url", "lv-url"], ["hName", "lv-hname"], ["hValue", "lv-hval"], ["path", "lv-path"], ["conn", "lv-conn"], ["query", "lv-query"]].forEach(([k, id]) => { const x = v(id); if (x != null) A[k] = x; });
+  const ev = v("lv-every"); if (ev != null) A.every = +ev;
+}
+async function liveLoadConns() {
+  if (LIVE.conns || LIVE.connsLoading) return;
+  LIVE.connsLoading = true;
+  try {
+    const r = await fetch(base() + "/api/live/sql/connections", { headers: apiHeaders(false) });
+    if (!r.ok) throw await liveError(r);
+    LIVE.conns = (await r.json()).map((c) => ({ name: String(c.name), label: String(c.label || c.dialect || ""), supported: !!c.supported }));
+    LIVE.connsErr = "";
+  } catch (e) { LIVE.connsErr = e instanceof TypeError ? `no answer from the DocIntel server at ${base()}` : e.message; }
+  LIVE.connsLoading = false;
+  if (LIVE.draft && LIVE.draft.kind === "sql" && !LIVE.draft.busy) { liveDraftRead(); drawLiveDialog(); }
+}
+function drawLiveDialog(focus) {
+  const A = LIVE.draft, ov = document.getElementById("modal");
+  if (!A) return;
+  if (A.kind === "sql" && !LIVE.conns && !LIVE.connsErr) liveLoadConns();
+  const hint = (t) => `<span class="xs muted" style="font-weight:400;line-height:1.5">${t}</span>`;
+  const field = (id, label, val, attrs = "", h = "") => `<label class="fl">${label}<input class="field" id="${id}" value="${esc(val)}" ${attrs} autocomplete="off" spellcheck="false" />${h ? hint(h) : ""}</label>`;
+  let src;
+  if (A.kind === "link") src = field("lv-url", "Link", A.url, 'type="url" placeholder="https://docs.google.com/spreadsheets/d/…" maxlength="4000"', "A link to a CSV, Excel or JSON file, or a share link from Google Sheets (shared as “Anyone with the link”, or published to the web), OneDrive, SharePoint, Dropbox or GitHub.");
+  else if (A.kind === "api") src = `${field("lv-url", "API address (GET)", A.url, 'type="url" placeholder="https://api.example.com/v1/orders?status=open" maxlength="4000"')}
+    <div class="grid g2" style="gap:10px">${field("lv-hname", "Header name (optional)", A.hName, 'placeholder="Authorization" maxlength="100"')}${field("lv-hval", "Header value", A.hValue, 'type="password" placeholder="Bearer …" maxlength="8000"')}</div>
+    ${hint("A key in the header is kept in this browser and sent to your DocIntel server with each refresh; the server only forwards it to this API's own host.")}
+    ${field("lv-path", "Records path (optional)", A.path, 'placeholder="data.items" maxlength="200"', "Where the list of records sits in the JSON. Leave it empty to find the list automatically; nested fields become columns such as customer.name.")}`;
+  else {
+    const C = LIVE.conns;
+    const conn = C && C.length ? `<label class="fl">Connection<select class="field" id="lv-conn" style="width:100%">${C.map((c) => `<option value="${esc(c.name)}" ${c.name === A.conn ? "selected" : ""} ${c.supported ? "" : "disabled"}>${esc(c.name)} · ${esc(c.label)}${c.supported ? "" : " (not supported)"}</option>`).join("")}</select></label>`
+      : LIVE.connsErr ? `<div class="warn-box">Couldn't load the SQL connections: ${esc(LIVE.connsErr)} <button type="button" class="btn btn-g btn-sm" data-ds="live-conns">${I("refresh")} Try again</button></div>`
+      : C ? `<div class="note-box" style="line-height:1.6"><b>No SQL connections are set up on this server yet.</b> An admin adds them to the server's <code>.env</code>, for example <code>LIVE_SQL_CONNECTIONS={"sales":"postgresql+psycopg://reader:password@host:5432/sales"}</code> (MySQL: <code>mysql+pymysql://…</code>, SQL Server: <code>mssql+pymssql://…</code>), using a database login that can only read, and restarts the API.</div>`
+      : `<div class="row sm muted" style="gap:8px">${I("loader", "spin")} Loading the server's SQL connections…</div>`;
+    src = `${conn}<label class="fl">Query<textarea class="field" id="lv-query" rows="7" maxlength="20000" spellcheck="false" placeholder="SELECT order_date, region, product, units, revenue&#10;FROM sales&#10;WHERE order_date >= CURRENT_DATE - 90" style="font-family:ui-monospace,Consolas,monospace;font-size:12.5px">${esc(A.query)}</textarea>${hint(`One read-only SELECT or WITH query; up to ${DS_MAX_ROWS.toLocaleString()} rows are loaded. Writes, several statements and admin commands are refused.`)}</label>`;
+  }
+  ov.innerHTML = `<form class="modal glass-strong" id="liveForm" role="dialog" aria-modal="true" aria-labelledby="lvT" style="max-width:600px;max-height:88vh;overflow:auto" novalidate>
+    <div class="row between"><div class="b" id="lvT" style="font-size:16px">${A.id ? "Change live source" : "Connect live data"}</div><button type="button" class="icon-btn" data-ds="live-cancel" aria-label="Close">${I("x")}</button></div>
+    <p class="sm muted" style="margin-top:6px;line-height:1.5">Your DocIntel server fetches the data, and this page keeps it up to date while it's open: the dashboard, insights, pivot, search and chat use the newest rows.</p>
+    <div style="display:grid;gap:12px;margin-top:16px">
+      <div class="seg-btns glass" role="radiogroup" aria-label="Source type" style="width:fit-content;flex-wrap:wrap">${LIVE_KINDS.map(([k, l, ic]) => `<button type="button" role="radio" aria-checked="${k === A.kind}" class="${k === A.kind ? "on" : ""}" data-ds="live-kind" data-v="${k}" ${A.busy ? "disabled" : ""}>${I(ic)} ${l}</button>`).join("")}</div>
+      ${field("lv-name", "Name", A.name, 'maxlength="80" placeholder="Sales pipeline"')}
+      ${src}
+      <label class="fl">Refresh<select class="field" id="lv-every" style="width:100%">${LIVE_EVERY.map(([m, l]) => `<option value="${m}" ${m === A.every ? "selected" : ""}>${l}</option>`).join("")}</select>${hint("Automatic refreshes run while DocIntel is open in this browser.")}</label>
+      ${A.err ? `<div class="warn-box" role="alert">${I("alert", "", "width:14px;height:14px;vertical-align:-2px;color:var(--critical)")} ${esc(A.err)}</div>` : ""}
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:18px;gap:8px"><button type="button" class="btn btn-s" data-ds="live-cancel">Cancel</button><button class="btn btn-p" id="lvGo" ${A.busy ? "disabled" : ""}>${A.busy ? `${I("loader", "spin")} Fetching…` : `${I("plug")} ${A.id ? "Save and refresh" : "Connect"}`}</button></div></form>`;
+  ov.classList.add("on");
+  ov.onclick = (e) => { if (e.target === ov && !A.busy) closeLiveDialog(); };
+  if (focus) setTimeout(() => { const el = document.getElementById(focus) || ov.querySelector(focus); if (el) el.focus(); }, 10);
+}
+function closeLiveDialog() {
+  const ov = document.getElementById("modal");
+  if (!LIVE.draft) return;
+  ov.classList.remove("on"); ov.innerHTML = ""; ov.onclick = null; LIVE.draft = null;
+}
+async function saveLiveForm() {
+  const A = LIVE.draft;
+  if (!A || A.busy) return;
+  liveDraftRead();
+  const bad = (m, id) => { A.err = m; drawLiveDialog(id); };
+  if (!A.name.trim()) return bad("Give the dataset a name.", "lv-name");
+  if (A.kind !== "sql") { let u = null; try { u = new URL(A.url.trim()); } catch (e) {} if (!u || !/^https?:$/.test(u.protocol)) return bad("Enter the full address, starting with https://", "lv-url"); }
+  if (A.kind === "api" && A.hName.trim() && !/^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/.test(A.hName.trim())) return bad("The header name can only use letters, digits and dashes, such as Authorization or X-API-Key.", "lv-hname");
+  if (A.kind === "sql") {
+    if (!A.conn) A.conn = ((LIVE.conns || []).find((c) => c.supported) || {}).name || "";
+    if (!A.conn) return bad("Pick a SQL connection. An admin sets them up on the server.", "lv-conn");
+    if (!/^[\s(]*(select|with)\b/i.test(A.query)) return bad("Write a read-only query that starts with SELECT or WITH.", "lv-query");
+  }
+  const name = liveSafeName(A.name), api = A.kind === "api", L = { kind: A.kind, every: A.every, url: A.kind === "sql" ? "" : A.url.trim(), hName: api ? A.hName.trim() : "", hValue: api && A.hName.trim() ? A.hValue : "", path: api ? A.path.trim() : "", conn: A.kind === "sql" ? A.conn : "", query: A.kind === "sql" ? A.query.trim() : "" };
+  A.err = ""; A.busy = true; drawLiveDialog();
+  let res;
+  try {
+    res = await liveFetch(L);
+    if (res.rows === 0) throw new Error(res.note || "The source returned no rows yet");
+  } catch (e) {
+    if (LIVE.draft !== A) return; // the dialog was closed while fetching
+    A.busy = false; A.err = dsCap(e.message); return drawLiveDialog("lvGo");
+  }
+  if (LIVE.draft !== A) return; // the dialog was closed while fetching
+  closeLiveDialog();
+  if (A.id) {
+    const d = byId(A.id);
+    if (!d) return toast("error", "That dataset was deleted");
+    d.live = { ...d.live, ...L, err: null, errAt: null, fails: 0 };
+    if (d.filename.replace(/\.[^.]+$/, "") !== name) d.filename = `${name}.${dsExt(d.filename)}`;
+    LIVE.busy[d.id] = true;
+    try {
+      const changed = await liveApply(d, res, false);
+      toast("success", changed ? "Live source saved and refreshed" : "Live source saved", `${d.filename}: ${liveRows(d).toLocaleString()} rows from ${liveFrom(d.live)}`);
+    } catch (e) { Object.assign(d.live, { err: dsCap(e.message), errAt: nowIso() }); toast("error", `Couldn't read ${d.filename}`, dsCap(e.message)); }
+    delete LIVE.busy[d.id];
+    audit("dataset.live_update", d.id, { kind: L.kind, every: L.every }); persist(); render();
+    return;
+  }
+  const at = nowIso();
+  const d = await processFile(liveFile(res.buf, name, res.ext), "live", { live: { ...L, lastAt: at, lastTry: at, rows: res.rows, truncated: res.truncated, source: res.source } });
+  if (d && d.dsMeta) { d.live.rows = liveRows(d); persist(); }
+  if (d) audit("dataset.live_connect", d.id, { kind: L.kind, source: res.source, every: L.every });
+  if (d && d.status === "completed") location.hash = `#/data/${d.id}`;
+}
+// the status line, warnings and buttons a live dataset shows on its page and in the list
+function liveBadge(d) {
+  const L = d.live, busy = LIVE.busy[d.id];
+  return `<span class="live-pill ${busy ? "busy" : L.err ? "bad" : ""}"><i></i>${busy ? "Refreshing" : L.err ? "Refresh failed" : "Live"}</span>`;
+}
+function liveStrip(d) {
+  const L = d.live, busy = LIVE.busy[d.id], next = liveNext(d);
+  const when = next && !busy ? `, next ${next - Date.now() > 60000 ? relTime(new Date(next).toISOString()) : "within a minute"}` : "";
+  return `<div class="live-strip glass-subtle row wrap mt" role="status">${liveBadge(d)}
+    <span class="sm grow" style="min-width:min(100%,260px);line-height:1.5">From ${esc(liveFrom(L))} · updated ${L.lastAt ? relTime(L.lastAt) : "never"}${L.changedAt ? ` · data last changed ${relTime(L.changedAt)}${L.delta ? ` (${L.delta > 0 ? "+" : ""}${L.delta.toLocaleString()} rows)` : ""}` : ""} · ${liveEveryText(L.every)}${when}</span>
+    <label class="row xs muted" style="gap:6px">Refresh <select class="field" id="liveEvery" data-id="${d.id}" aria-label="How often to refresh ${esc(d.filename)}">${LIVE_EVERY.map(([m, l]) => `<option value="${m}" ${m === (L.every || 0) ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
+    ${L.err ? `<div class="warn-box mt">${I("alert", "", "width:14px;height:14px;vertical-align:-2px;color:var(--critical)")} ${esc(L.err)} <span class="muted">(${relTime(L.errAt)})</span>${d.dsMeta ? " The rows shown are from the last successful refresh." : ""}</div>` : ""}
+    ${L.truncated ? `<div class="note-box mt">The source has more rows than the ${DS_MAX_ROWS.toLocaleString()} a live dataset loads, so only the first ${DS_MAX_ROWS.toLocaleString()} are analyzed. Filter or aggregate at the source to see everything.</div>` : ""}`;
+}
+function liveButtons(d) {
+  const busy = LIVE.busy[d.id];
+  return `<button type="button" class="btn btn-s btn-sm" data-ds="live-refresh" data-id="${d.id}" ${busy ? "disabled" : ""}>${I(busy ? "loader" : "refresh", busy ? "spin" : "")} ${busy ? "Refreshing…" : "Refresh now"}</button><button type="button" class="btn btn-s btn-sm" data-ds="live-edit" data-id="${d.id}">${I("plug")} Change source</button>`;
+}
+
 // ---- events: [data-ds] clicks, [data-dsc] selects, search, the two forms and the drop zone
 function dsCtx() {
   const { path, q } = route();
@@ -5292,6 +5522,13 @@ document.addEventListener("click", async (e) => {
   if (a === "sample") return dsSample();
   if (a === "dash-ct" || a === "dash-sz") { if (!state.dsDraft) return; dsDraftSet(a === "dash-ct" ? { chart: v } : { size: v }); return drawDsDialog(`[data-ds="${a}"][data-v="${v}"]`); }
   if (a === "dash-cancel") return closeDsDialog();
+  // live datasets
+  if (a === "live-new") return liveDialog(null);
+  if (a === "live-edit") { const x = byId(id); return x && x.live ? liveDialog(x) : undefined; }
+  if (a === "live-refresh") { const x = byId(id); if (x && x.live) await liveRefresh(x, true); return dsFocus(`[data-ds="live-refresh"][data-id="${id}"]`); }
+  if (a === "live-kind") { const A = LIVE.draft; if (!A || A.busy || A.kind === v) return; liveDraftRead(); A.kind = v; A.err = ""; return drawLiveDialog(`[data-ds="live-kind"][data-v="${v}"]`); }
+  if (a === "live-cancel") return closeLiveDialog();
+  if (a === "live-conns") { LIVE.conns = null; LIVE.connsErr = ""; liveDraftRead(); return drawLiveDialog(); }
   const C = dsCtx();
   if (a === "retry" && C) { delete DS.loading[C.d.id]; return render(); }
   if (!C || !C.S) return;
@@ -5368,6 +5605,13 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("change", (e) => {
   const t = e.target;
   if (t.id === "dsFile") { const files = [...t.files]; t.value = ""; return dsUpload(files); }
+  if (t.id === "liveEvery") {
+    const d = byId(t.dataset.id);
+    if (!d || !d.live) return;
+    d.live.every = +t.value || 0; persist(); audit("dataset.live_update", d.id, { every: d.live.every });
+    toast("success", "Refresh schedule saved", `${d.filename} ${liveEveryText(d.live.every)}${d.live.every ? " while DocIntel is open" : ""}`);
+    render(); return dsFocus("#liveEvery");
+  }
   if (state.dsDraft && t.closest && t.closest("#dsForm")) { if (t.id === "dsf-title") return; dsDraftSet(); return drawDsDialog(t.id); }
   const k = t.dataset && t.dataset.dsc;
   if (!k) return;
@@ -5405,6 +5649,7 @@ document.addEventListener("input", (e) => {
 document.addEventListener("submit", (e) => {
   const f = e.target;
   if (f.id === "dsForm") { e.preventDefault(); return saveDsForm(); }
+  if (f.id === "liveForm") { e.preventDefault(); return saveLiveForm(); }
   if (f.id !== "dsFxForm") return;
   e.preventDefault();
   const C = dsCtx();
@@ -5417,6 +5662,7 @@ document.addEventListener("submit", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && document.getElementById("dsForm")) { e.stopPropagation(); return closeDsDialog(); }
+  if (e.key === "Escape" && document.getElementById("liveForm")) { e.stopPropagation(); return closeLiveDialog(); }
   if (e.key === "Escape" && e.target.closest && e.target.closest("#dsFxForm")) { e.stopPropagation(); const C = dsCtx(); if (C && C.V) { C.V.fx = null; render(); dsFocus('[data-ds="fx-open"]'); } return; }
   if (e.target.id === "dsDrop" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); document.getElementById("dsFile")?.click(); }
 }, true);
@@ -5424,7 +5670,7 @@ const dsDropEl = () => document.getElementById("dsDrop");
 document.addEventListener("dragover", (e) => { const z = dsDropEl(); if (z && z.contains(e.target)) { e.preventDefault(); z.classList.add("over"); } });
 document.addEventListener("dragleave", (e) => { const z = dsDropEl(); if (z && e.target === z) z.classList.remove("over"); });
 document.addEventListener("drop", (e) => { const z = dsDropEl(); if (z && z.contains(e.target)) { e.preventDefault(); z.classList.remove("over"); dsUpload(e.dataTransfer.files); } });
-window.addEventListener("hashchange", () => { if (state.dsDraft) closeDsDialog(); });
+window.addEventListener("hashchange", () => { if (state.dsDraft) closeDsDialog(); if (LIVE.draft) closeLiveDialog(); });
 
 // =============================================================== COMMAND PALETTE
 let palItems = [], palIdx = 0;
@@ -5434,7 +5680,7 @@ function renderPalette() {
   const q = document.getElementById("palInput").value.toLowerCase().trim();
   const go = (h) => () => { location.hash = h; closePalette(); };
   palItems = [
-    ...[["Upload documents", "upload", "#/documents?upload=1"], ["Analyze a spreadsheet (Excel or CSV)", "table", "#/data"],["Scan with camera", "camera", "#/scan"], ["New AI chat", "msg", "#/chat"], ["Approvals waiting on me", "stamp", "#/approvals"], ["New document type", "shapes", "#/document-types"], ["Connect Slack or Teams", "bell", "#/integrations"], ["Import RAG pipeline", "fileUp", "#/pipeline?import=1"]].filter(([l]) => !q || l.toLowerCase().includes(q)).map(([l, ic, h]) => ({ g: "Actions", l, ic, run: go(h) })),
+    ...[["Upload documents", "upload", "#/documents?upload=1"], ["Analyze a spreadsheet (Excel or CSV)", "table", "#/data"], ["Connect live data (link, API or SQL)", "activity", "#/data?live=1"], ["Scan with camera", "camera", "#/scan"], ["New AI chat", "msg", "#/chat"], ["Approvals waiting on me", "stamp", "#/approvals"], ["New document type", "shapes", "#/document-types"], ["Connect Slack or Teams", "bell", "#/integrations"], ["Import RAG pipeline", "fileUp", "#/pipeline?import=1"]].filter(([l]) => !q || l.toLowerCase().includes(q)).map(([l, ic, h]) => ({ g: "Actions", l, ic, run: go(h) })),
     ...(q ? [{ g: "Actions", l: `Search content for “${q}”`, ic: "search", run: go("#/search?q=" + encodeURIComponent(q)) }] : []),
     ...NAV_ITEMS.filter((n) => !q || (n[1] + n[3]).toLowerCase().includes(q)).map((n) => ({ g: "Navigate", l: n[1], h: n[3], ic: n[2], run: go("#" + n[0]) })),
     ...DOCS.filter((d) => !q || (d.filename + " " + (d.type || "")).toLowerCase().includes(q)).slice(0, 6).map((d) => ({ g: "Documents", l: d.filename, h: title(d.type), ic: "file", run: go("#/documents/" + d.id) })),
@@ -5451,7 +5697,7 @@ function render() {
   if (path === "/") html = pageDashboard();
   else if (path === "/documents") html = pageDocuments(q);
   else if (path.startsWith("/documents/")) html = pageDoc(path.split("/")[2]);
-  else if (path === "/data") html = pageData();
+  else if (path === "/data") html = pageData(q);
   else if (path.startsWith("/data/")) html = pageDataset(path.split("/")[2], q);
   else if (path === "/chat") html = pageChat();
   else if (path === "/search") html = pageSearch(q);

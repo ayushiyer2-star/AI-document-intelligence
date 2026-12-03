@@ -36,6 +36,11 @@ RUN SP="$(python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
     && printf 'docintel-alias\n' > "$D/INSTALLER" && : > "$D/RECORD" \
     && PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True python -c "from paddlex.utils.deps import is_extra_available as ok; assert ok('ocr-core'), 'PaddleX OCR deps missing'; print('paddlex ocr-core: OK')"
 
+# MySQL/MariaDB and SQL Server drivers for live SQL datasets (own layer: the big layer above stays cached)
+COPY requirements.drivers.txt ./
+RUN uv pip install --system --no-cache -r requirements.drivers.txt \
+    && python -c "import pymysql, pymssql; print('sql drivers: OK')"
+
 COPY . .
 
 EXPOSE 8000

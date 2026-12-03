@@ -11,6 +11,7 @@ _ANALYST = _VIEWER | {
     "approvals:request",
     "approvals:decide",
     "exports:read",
+    "data:query",  # run read-only SQL on the admin-configured live-data connections
 }
 _ADMIN = _ANALYST | {
     "documents:delete",
