@@ -1,0 +1,42 @@
+# Secrets: never commit real keys. Only the example files are tracked.
+.env
+.env.*
+!.env.example
+!.env.production.example
+frontend/.env*
+!frontend/.env.local.example
+
+# Dependencies and build output
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.deepeval/
+# stray pip output files (from an unquoted "pip install pkg>=x")
+backend/=*
+
+# Local data: files dropped into the watched folder stay on this machine
+inbox/*
+!inbox/README.txt
+
+# Large media kept out of the repository
+*.mp4
+
+# Editor, OS and local tooling
+.claude/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

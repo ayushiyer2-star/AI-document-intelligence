@@ -1,0 +1,201 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================================
+   DocIntel — glassmorphism design tokens
+   Light & dark are each *selected* (not auto-inverted). Theme is set on <html>
+   via class="dark" by the inline script in layout.tsx (system default).
+   ========================================================================== */
+@layer base {
+  :root {
+    color-scheme: light;
+    --background: 225 45% 96%;
+    --foreground: 228 40% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 228 40% 12%;
+    --primary: 245 78% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 226 40% 92%;
+    --secondary-foreground: 228 40% 14%;
+    --muted: 226 35% 93%;
+    --muted-foreground: 226 14% 40%;
+    --accent: 245 90% 96%;
+    --accent-foreground: 245 70% 42%;
+    --destructive: 0 62% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 226 30% 84%;
+    --input: 226 28% 80%;
+    --ring: 245 78% 58%;
+    --radius: 0.85rem;
+
+    /* glass */
+    --glass-bg: 255 255 255 / 0.55;
+    --glass-bg-strong: 255 255 255 / 0.72;
+    --glass-bg-subtle: 255 255 255 / 0.35;
+    --glass-border: 255 255 255 / 0.75;
+    --glass-edge: 226 40% 70% / 0.25;
+    --glass-shadow: 0 1px 0 0 rgb(255 255 255 / 0.6) inset, 0 10px 40px -12px rgb(40 48 120 / 0.18);
+
+    /* data viz (dataviz reference palette) */
+    --seq: #2a78d6;
+    --status-good: #0ca30c;
+    --status-warning: #fab219;
+    --status-serious: #ec835a;
+    --status-critical: #d03b3b;
+
+    /* background mesh */
+    --mesh-base: #eef1fb;
+    --mesh-1: rgb(129 140 248 / 0.45);
+    --mesh-2: rgb(192 132 252 / 0.35);
+    --mesh-3: rgb(56 189 248 / 0.35);
+    --mesh-4: rgb(244 114 182 / 0.22);
+  }
+
+  .dark {
+    color-scheme: dark;
+    --background: 230 45% 6%;
+    --foreground: 225 40% 95%;
+    --card: 230 35% 10%;
+    --card-foreground: 225 40% 95%;
+    --primary: 245 90% 70%;
+    --primary-foreground: 230 45% 8%;
+    --secondary: 230 25% 18%;
+    --secondary-foreground: 225 40% 95%;
+    --muted: 230 22% 16%;
+    --muted-foreground: 226 18% 68%;
+    --accent: 245 50% 24%;
+    --accent-foreground: 245 95% 88%;
+    --destructive: 0 70% 58%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 230 20% 22%;
+    --input: 230 20% 28%;
+    --ring: 245 90% 70%;
+
+    --glass-bg: 255 255 255 / 0.055;
+    --glass-bg-strong: 255 255 255 / 0.09;
+    --glass-bg-subtle: 255 255 255 / 0.03;
+    --glass-border: 255 255 255 / 0.10;
+    --glass-edge: 255 255 255 / 0.06;
+    --glass-shadow: 0 1px 0 0 rgb(255 255 255 / 0.06) inset, 0 16px 48px -16px rgb(0 0 0 / 0.6);
+
+    --seq: #3987e5;
+
+    --mesh-base: #060915;
+    --mesh-1: rgb(99 102 241 / 0.32);
+    --mesh-2: rgb(168 85 247 / 0.24);
+    --mesh-3: rgb(14 165 233 / 0.20);
+    --mesh-4: rgb(236 72 153 / 0.12);
+  }
+
+  * {
+    @apply border-border;
+  }
+  html {
+    background: var(--mesh-base);
+  }
+  body {
+    @apply min-h-screen text-foreground antialiased;
+    background: transparent;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+  ::selection {
+    background: hsl(var(--primary) / 0.25);
+  }
+  /* slim scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.3) transparent;
+  }
+}
+
+@layer components {
+  .glass {
+    background: rgb(var(--glass-bg));
+    border: 1px solid rgb(var(--glass-border));
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+  }
+  .glass-strong {
+    background: rgb(var(--glass-bg-strong));
+    border: 1px solid rgb(var(--glass-border));
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+  }
+  .glass-subtle {
+    background: rgb(var(--glass-bg-subtle));
+    border: 1px solid rgb(var(--glass-border));
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  .glass-hover {
+    @apply transition-all duration-200;
+  }
+  .glass-hover:hover {
+    background: rgb(var(--glass-bg-strong));
+    transform: translateY(-1px);
+  }
+  .text-gradient {
+    @apply bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-500 bg-clip-text text-transparent;
+  }
+  .dark .text-gradient {
+    @apply from-indigo-300 via-violet-300 to-sky-300;
+  }
+}
+
+/* Background mesh — fixed behind everything so glass has something to blur */
+.mesh {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(40rem 32rem at 8% 8%, var(--mesh-1), transparent 60%),
+    radial-gradient(36rem 30rem at 92% 12%, var(--mesh-2), transparent 60%),
+    radial-gradient(42rem 34rem at 78% 95%, var(--mesh-3), transparent 60%),
+    radial-gradient(30rem 26rem at 18% 88%, var(--mesh-4), transparent 60%),
+    var(--mesh-base);
+}
+.mesh::after {
+  /* fine grid texture */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(hsl(var(--foreground) / 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--foreground) / 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 80%);
+}
+.mesh-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(60px);
+  opacity: 0.55;
+  animation: float 22s ease-in-out infinite;
+}
+@keyframes float {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(40px, -30px) scale(1.08); }
+  66% { transform: translate(-30px, 25px) scale(0.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mesh-orb { animation: none; }
+}
+
+/* Chat markdown */
+.prose-chat p { @apply my-1.5 leading-relaxed; }
+.prose-chat ul { @apply my-1.5 list-disc pl-5; }
+.prose-chat ol { @apply my-1.5 list-decimal pl-5; }
+.prose-chat table { @apply my-2 w-full text-xs; }
+.prose-chat th, .prose-chat td { @apply border px-2 py-1 text-left; }
+.prose-chat code { @apply rounded bg-muted px-1 py-0.5 text-xs; }
+.prose-chat h1, .prose-chat h2, .prose-chat h3 { @apply mb-1 mt-3 font-semibold; }
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-up { animation: fade-up 0.35s ease-out both; }

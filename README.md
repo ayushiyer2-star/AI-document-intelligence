@@ -1,16 +1,201 @@
-DocIntel is a private, AI-powered document intelligence platform. It reads your documents (digital or scanned), understands them, answers questions about them with citations, pulls out structured data, flags risks and personal data, and triggers automations. All the AI runs on your own computer through Ollama, so document text never leaves it.
+# DocIntel — AI Document Intelligence Platform
 
-What it does (the 7 capabilities)
-Document ingestion. You can upload files, give it a URL, or have other systems send files in through n8n. Each file's type is checked from its contents, programs are blocked, duplicates are skipped, and ClamAV scans for viruses. Originals are stored in MinIO, and processing runs in the background with Celery and Redis.
-OCR and understanding. PyMuPDF reads PDF text and Docling recovers headings, tables and reading order. Scanned pages are cleaned up with OpenCV and read with PaddleOCR, with a confidence score per page.
-AI chat. You ask questions and get answers with page citations. It finds relevant passages by meaning (Qdrant) and by exact keywords (Elasticsearch), merges both, and has the local Qwen3 8B model answer from them. A LangGraph pipeline runs these steps.
-Summaries. Each document gets an executive summary, key points, people, companies, dates and amounts, and action items.
-Data extraction. Fields come out according to the document type, such as invoice totals or contract parties, plus any custom fields you define, as clean structured data.
-Risk and compliance. Three checks run together: fixed rules (e.g. auto-renewal or uncapped liability), an AI review that must quote evidence, and Presidio for personal data. They produce a 0–100 risk score and a level from low to critical.
-Workflow automation. Rules run after each analysis to tag documents, flag them for review, redact personal data, or call n8n.
-How it's built
-Frontend: Next.js, React, TypeScript, Tailwind and shadcn/ui, with a glassmorphism look in light and dark themes. Pages: dashboard, documents, chat, search, risk center, workflows, evaluation, audit log and system health.
-Backend: Python with FastAPI and PostgreSQL, plus LangGraph pipelines for analysis, chat and workflows.
-Security: Keycloak login with three roles (admin, analyst, viewer), ClamAV virus scanning, Presidio for personal data, and an audit log.
-Quality and monitoring: Ragas and DeepEval score answer quality, and Langfuse records every AI call.
-Running it: 13 Docker containers started with Docker Compose. GitHub Actions runs the tests and builds images on every push
+A self-hosted document intelligence platform. Ingest documents, OCR them, chat with them, summarize them, extract structured data, detect risk and compliance problems, and automate workflows. Language-model work runs on **Claude** through the Anthropic API (default `claude-opus-5-5`), called only from the server with a key kept in `.env`; OCR, parsing, embeddings, search and PII detection run inside your own containers.
+
+> **Data handling:** document text used for chat, summaries, extraction, risk review and evaluation is sent to Anthropic's API. Use an API key from a workspace your organization controls and review Anthropic's data-retention terms before processing regulated data. Files, embeddings and search indexes stay in your infrastructure.
+
+| Capability | How it works |
+|---|---|
+| **Intelligent Document Ingestion** | Multi-file drag-and-drop, URL ingestion (SSRF-guarded), and a machine webhook (`/api/ingest/webhook`) for n8n, email or drive connectors. Detects file type from magic bytes, blocks executables, de-duplicates by SHA-256, scans with **ClamAV** (infected files are quarantined in MinIO), stores originals in **MinIO/S3**, and processes in the background with **Celery + Redis**. |
+| **OCR & Document Understanding** | **PyMuPDF** reads the text layer and metadata page by page. Pages with no usable text are rendered at 300 DPI and passed through **OpenCV** (upscale, denoise, deskew, CLAHE) and then **PaddleOCR**, which reports a confidence score for each page. **Docling** handles layout, Markdown export and table structure for PDF, DOCX, PPTX, XLSX and HTML. |
+| **AI Document Chat** | A **LangGraph** RAG graph: condense the question, run hybrid retrieval (**Qdrant** vectors from **Sentence Transformers** plus **Elasticsearch** BM25, fused with Reciprocal Rank Fusion), then generate an answer that cites `[n]` passages with page numbers. Answers stream over SSE. Conversations are saved, and a chat can cover one document, several, or all of them. |
+| **Intelligent Summarization** | Executive summary, key points, entities, action items and sentiment. Long documents use map-reduce section summaries. |
+| **Structured Data Extraction** | Schema chosen by document type (invoice, contract, resume, or a generic schema) and enforced with Claude **structured outputs** (`messages.parse` + Pydantic schemas), so results are schema-valid by construction. Users can also define their own fields, and Docling tables are exported as rows. |
+| **Risk & Compliance Detection** | Three layers: deterministic rules (auto-renewal, uncapped liability, liquidated damages, cross-border transfer, PCI and more), an LLM review that must quote evidence, and **Presidio** PII detection (findings store only masked samples). Results roll up into a 0–100 risk score and a low/medium/high/critical level, and you can view the text with PII redacted. |
+| **Workflow Automation** | A rule engine (conditions over any document field, with all/any matching) running as a **LangGraph** graph. Actions: tag, set review status, redact PII, custom extraction, or call an **n8n** webhook. n8n can call back with `X-Service-Key`. Three default rules are seeded on startup, and an importable n8n flow is in `infra/n8n/`. |
+| **Security** | **Keycloak** OIDC with PKCE, plus **RBAC** with three roles: viewer (read and chat), analyst (adds upload, extract and run workflows) and admin (adds manage rules, delete, evaluation and audit). **Document-level sharing**: each document is *organization* or *private* (uploader + admins only), enforced on lists, search, chat passages, exports, analytics and Slack. Per-user **AI rate limits**, a Claude **model allow-list**, request size caps, security headers, ClamAV, Presidio and an audit log. With `APP_ENV=production` the API refuses to start on default secrets, disabled auth or a fail-open virus scan. |
+| **Evaluation & Observability** | **Ragas** (faithfulness, answer relevancy, context precision and recall) and **DeepEval** (answer relevancy, faithfulness, contextual relevancy), with Claude as judge, run on your own **golden set** (CSV/JSON of real questions + reference answers) or an auto-generated Q&A set. **Extraction accuracy** is measured from human review (`GET /api/eval/extraction-accuracy`). Every Claude call (model, tokens, latency) and score is traced in **Langfuse**. |
+
+### Analytics, UX and integrations (v1.1)
+
+| Feature | Where | How it works |
+|---|---|---|
+| **Analytics dashboard** | `/analytics` | KPIs (volume, pages, average processing time, straight-through rate, high risk, overdue approvals), uploads vs. completions over time, risk by week, spend by vendor (entity-linked across documents, per currency), processing time by type and top risk categories. Served by `GET /api/analytics/overview?days=`. |
+| **Knowledge graph** | `/graph` | Documents linked through shared organizations and people (names normalized, so “Acme Ltd” = “ACME Limited”). d3-force layout with search, pan/zoom and a “shared entities only” filter. `GET /api/analytics/graph`. |
+| **Side-by-side viewer** | Chat citations, risk evidence, Content tab | Clicking a `[n]` citation or a source card opens the original PDF (pdf.js) at the cited page with the passage highlighted. Risk findings have **Show in document**. |
+| **Approvals** | `/approvals`, document **Review** tab | Multi-step chains (e.g. analyst → admin) with due dates, comments per decision, an inbox of what is waiting for your role, and overdue reminders (Celery beat, every 30 min). Workflow action `request_approval` can open one automatically. Each document also has a discussion thread. |
+| **Human-in-the-loop corrections** | Extracted data tab → **Correct fields** | Fixes are stored as `corrections` and the latest ones per document type are added to the extraction prompt, so the model learns your conventions. Corrected fields are badged. |
+| **Custom document types** | `/document-types` | Define a type (name, description, keywords, fields) without code; the classifier and extractor use it on the next upload. |
+| **Mobile scanning** | `/scan` | Live camera (HTTPS or localhost) or the phone's native camera. Pages are auto-cropped and de-skewed with OpenCV, merged into one PDF and run through OCR. `POST /api/documents/scan`. |
+| **Slack & Teams** | `/integrations` | Approval requests, decisions, reminders and workflow `notify` actions are posted to Slack/Teams webhooks. A `/docintel <question>` Slack slash command answers with citations (request signatures verified). |
+| **Connectors** | `/integrations` → Connectors | Pull documents from **Google Drive** (service account, Google Docs/Sheets/Slides exported to PDF), **Microsoft 365** (SharePoint sites or OneDrive through Microsoft Graph, app-only credentials), an **IMAP mailbox** (attachments of unread mail), an **S3-compatible bucket** (AWS, R2, MinIO) or a **watched folder** (`./inbox/<name>`), polled every 5 minutes. Secrets are Fernet-encrypted at rest; n8n flows remain available for other sources (`infra/n8n/`). |
+| **ERP / CRM export** | `/integrations` → Export, document header | CSV/JSON export of every extracted field (`/api/integrations/exports/extracted.csv?doc_type=invoice`), per-document JSON, and an `export_webhook` workflow action that POSTs results to your system. |
+| **Public REST API** | `/integrations` → API keys | Create scoped keys (`dik_…`, stored hashed, never more than your own roles) and call any endpoint with `X-API-Key`. |
+
+## Architecture
+
+```
+Next.js 15 + TS + Tailwind + shadcn/ui  ──►  FastAPI  ──►  PostgreSQL (metadata, results, audit)
+        │ keycloak-js (PKCE)                    │  └──►  MinIO (originals, redacted copies, quarantine)
+        ▼                                       ▼
+     Keycloak ◄── JWT (RS256, JWKS) ──    Celery workers (Redis broker)
+                                           scan (ClamAV) → parse (PyMuPDF/Docling) → OCR (OpenCV+PaddleOCR)
+                                           → chunk → embed (Sentence Transformers) → Qdrant + Elasticsearch
+                                           → LangGraph analysis ─► Claude (Anthropic API) ─► Langfuse traces
+                                              classify → [summarize ‖ extract ‖ risk ‖ Presidio] → finalize
+                                           → LangGraph workflow engine ─► n8n webhooks ─► callbacks
+```
+
+## Quick start (Docker)
+
+Prerequisites: **Docker Desktop** (8 GB RAM or more allocated) and an **Anthropic API key** (console.anthropic.com).
+
+```powershell
+Copy-Item .env.example .env
+notepad .env   # set ANTHROPIC_API_KEY=...
+docker compose up -d --build
+```
+
+`GET http://localhost:8000/api/health` shows `checks.llm.ok: true` once the key works. Without a key the platform still ingests, OCRs, indexes and searches documents; AI features report that the key is missing.
+
+| Service | URL | Credentials |
+|---|---|---|
+| Web app | http://localhost:3000 | — (auth off by default) |
+| API docs (Swagger) | http://localhost:8000/docs | |
+| Keycloak | http://localhost:8080 | admin / admin |
+| n8n | http://localhost:5678 | create an owner on first visit |
+| Langfuse | http://localhost:3001 | admin@docintel.local / admin12345 |
+| MinIO console | http://localhost:9011 | minioadmin / minioadmin |
+
+The first build takes a while because torch, PaddleOCR and Docling are large (the backend image is ~4.7 GB). Python dependencies install from `backend/requirements.lock.txt`, a uv-resolved lock with CPU-only torch, so builds skip dependency resolution. MinIO no longer publishes community images, so `infra/minio/Dockerfile` builds it from the official source. On the first document, the embedding, PaddleOCR and Docling models download into cached volumes. The app starts with no data; a few made-up files for a smoke test are in `samples/`.
+
+**Standalone page:** `docintel.html` (start it with `start-docintel.cmd`) is a lightweight single-user client. It keeps documents in the browser and sends AI requests to this server's gateway (`/api/ai/chat`, `/api/ai/embed`), which holds the Anthropic key and applies auth, the model allow-list, rate limits and audit logging. Its sample documents are opt-in (Dashboard → *Load sample documents*). Its **Analytics** page lets you choose which documents to analyze: one, for that document's own analysis, or several to compare them. It can re-run or delete the chosen documents, *Reset analytics* puts back all documents, the last 30 days and the default charts, and *Download PDF report* saves the current analysis as a PDF built in the browser. With no analyzed documents, the page starts again from an empty state. Use the Next.js app for multi-user work.
+
+### Hardware sizing
+
+Because the language model runs at Anthropic, the stack needs no GPU. The containers use about 2.5–4 GB of RAM at rest, plus about 1.5 GB per document being OCRed; 16 GB of RAM is comfortable.
+
+**OCR memory:** PaddleOCR uses the CPU-friendly `PP-OCRv5_mobile` models with the detection input capped at 1600 px (about 1.5 GB RAM, ~10 s per page on CPU). The `server` models are more accurate but need 10+ GB RAM per page on CPU; switch to them with `OCR_DET_MODEL` / `OCR_REC_MODEL` only on a GPU machine.
+
+On a smaller machine you can also stop the optional services until you need them (`docker compose stop n8n langfuse keycloak`); the core pipeline does not depend on them while `AUTH_ENABLED=false`.
+
+### Turn on authentication (Keycloak + RBAC)
+
+Set `AUTH_ENABLED=true` in `.env`, then run `docker compose up -d --build api worker frontend`. The development `docintel` realm is imported automatically with these demo users (development only; the production overlay imports a realm with **no** users and a password policy):
+
+| User | Password | Roles |
+|---|---|---|
+| admin | admin123 | admin, analyst, viewer |
+| analyst | analyst123 | analyst, viewer |
+| viewer | viewer123 | viewer |
+
+### Connect n8n
+
+In n8n, choose **Import from file** and pick `infra/n8n/docintel-document-events.json`, then activate the workflow. The seeded rule *Escalate high-risk documents* posts to `http://n8n:5678/webhook/docintel-events`. The n8n flow branches on risk level and calls back `/api/workflows/callbacks/n8n` with the service key.
+
+### Use the public API
+
+Create a key in **Integrations → API keys**, then:
+
+```powershell
+curl.exe -H "X-API-Key: dik_your_key" http://localhost:8000/api/documents?limit=5
+```
+
+```powershell
+curl.exe -H "X-API-Key: dik_your_key" -F "files=@samples/sample-contract.pdf" http://localhost:8000/api/documents/upload
+```
+
+### Scan from a phone
+
+Open `http://<your-PC-IP>:3000/scan` on a phone on the same network and use **Take or choose photos** (browsers allow the live camera view only over HTTPS or on localhost). Set `NEXT_PUBLIC_API_URL` to `http://<your-PC-IP>:8000` and rebuild the frontend so the phone can reach the API.
+
+## Local development (without Docker for the app)
+
+Run only the infrastructure in Docker:
+
+```powershell
+docker compose up -d postgres redis qdrant elasticsearch minio clamav
+```
+
+Backend (Python 3.11 is recommended; PaddlePaddle wheels can lag behind on newer Python versions):
+
+```powershell
+cd backend
+python -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m spacy download en_core_web_sm
+Copy-Item ..\.env.example .env
+uvicorn app.main:app --reload --port 8000
+```
+
+In a second terminal (Windows needs the `solo` pool):
+
+```powershell
+celery -A app.workers.celery_app worker -Q documents,analysis,workflows,evaluation --pool=solo -l INFO
+```
+
+Frontend:
+
+```powershell
+cd frontend
+npm install
+Copy-Item .env.local.example .env.local
+npm run dev
+```
+
+## Configuration
+
+All settings are environment variables (see `.env.example` and `backend/app/config.py`). The main ones:
+
+- `ANTHROPIC_API_KEY`: the server's Claude key (never sent to browsers).
+- `CLAUDE_MODEL` (default `claude-opus-5-5`) and `CLAUDE_MODELS_ALLOWED`: the default model and the allow-list users may pick from (e.g. `claude-sonnet-5-5` or `claude-haiku-5-5` for lower cost and latency).
+- `CLAUDE_EFFORT_CHAT` / `CLAUDE_EFFORT_ANALYSIS` / `CLAUDE_EFFORT_FAST` (`low`/`medium`/`high`): reasoning depth per task; `CLAUDE_MAX_TOKENS`, `CLAUDE_TIMEOUT_S`, `CLAUDE_FALLBACKS`.
+- `AI_REQUESTS_PER_MINUTE` (per user) and `AI_MAX_INPUT_CHARS` (per gateway request): cost and abuse limits.
+- `EMBEDDING_MODEL`: any Sentence Transformers model. Delete the Qdrant collection after changing it, because vector sizes differ.
+- `CLAMAV_FAIL_CLOSED=true`: rejects files when ClamAV is unreachable. Use this in production.
+- `OCR_LANG`, `OCR_MIN_TEXT_CHARS`: PaddleOCR language, and the threshold below which a PDF page counts as scanned.
+
+## Project layout
+
+```
+backend/app
+  api/            FastAPI routers: documents, chat (SSE), search, workflows, evaluation, audit
+  intelligence/   LangGraph analysis + chat graphs, prompts, schemas, deterministic risk rules
+  services/       ingestion, parsing (Docling/PyMuPDF), ocr (OpenCV/PaddleOCR), embeddings,
+                  vectorstore (Qdrant), keyword_search (Elasticsearch), hybrid (RRF), llm (Claude / Anthropic SDK), connectors (Drive, M365, S3, IMAP, folder), storage (MinIO)
+  security/       Keycloak JWT auth, RBAC, document access control, rate limits, ClamAV, Presidio
+  workflows/      condition evaluator + LangGraph workflow engine (n8n actions)
+  evaluation/     Ragas + DeepEval runner, Langfuse scores
+  workers/        Celery app, pipeline tasks, beat job that re-queues stuck documents
+frontend/src      Next.js App Router pages, shadcn/ui components, Keycloak auth, typed API client
+infra/            Keycloak realm, n8n workflow, Postgres init
+.github/workflows CI: ruff + pytest, ESLint + Next build, Docker images to GHCR
+```
+
+## Tests and CI
+
+```powershell
+cd backend; pip install -r requirements-dev.txt; ruff check app tests; pytest -q   # Claude, connectors and HTTP are faked: no key needed
+```
+
+```powershell
+cd frontend; npm run lint; npm run build
+```
+
+CI (`.github/workflows/ci.yml`) runs both on every push and pull request. On pushes to `main` it also builds the backend and frontend images and pushes them to GHCR.
+
+## Production deployment
+
+```powershell
+Copy-Item .env.production.example .env.production   # fill in every value
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production up -d --build
+```
+
+The production overlay (`docker-compose.prod.yml`) makes every secret mandatory, sets `APP_ENV=production` (the API refuses to start with default secrets, auth off or fail-open scanning), turns on Keycloak sign-in in production mode with a user-less realm, password policy and brute-force protection, password-protects Redis, and publishes only **Caddy** on ports 80/443 with automatic TLS for `APP_DOMAIN`, `API_DOMAIN` and `AUTH_DOMAIN`. Databases, queues and admin consoles stay on the internal network.
+
+Still your responsibility before go-live:
+
+- **Validate on your own documents.** The test suites prove the code paths, not accuracy on your data. Upload a representative set, review/correct the extracted fields (the Evaluation page then reports field-level accuracy per document type) and run a golden-set RAG evaluation with real questions.
+- **Security review.** Run a penetration test and dependency scan, create real Keycloak users/groups, rotate secrets, back up Postgres/MinIO, and restrict outbound egress (admin-created `webhook` actions accept any URL).
+- **Data processing terms** with Anthropic for any personal or regulated data.
+- Schema changes use `create_all` plus additive column upgrades; add Alembic migrations before evolving the models further.

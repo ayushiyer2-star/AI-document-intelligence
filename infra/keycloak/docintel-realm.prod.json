@@ -1,0 +1,63 @@
+{
+  "realm": "docintel",
+  "enabled": true,
+  "registrationAllowed": false,
+  "sslRequired": "external",
+  "accessTokenLifespan": 1800,
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Full access: manage workflows, evaluation, deletion"
+      },
+      {
+        "name": "analyst",
+        "description": "Upload, extract, chat, run workflows"
+      },
+      {
+        "name": "viewer",
+        "description": "Read-only access and chat"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "docintel-frontend",
+      "name": "DocIntel Web",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "https://${APP_DOMAIN}/*"
+      ],
+      "webOrigins": [
+        "https://${APP_DOMAIN}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "docintel-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "docintel-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ],
+      "rootUrl": "https://${APP_DOMAIN}"
+    },
+    {
+      "clientId": "docintel-api",
+      "name": "DocIntel API",
+      "bearerOnly": true,
+      "publicClient": false
+    }
+  ],
+  "bruteForceProtected": true,
+  "passwordPolicy": "length(12) and upperCase(1) and digits(1) and notUsername"
+}

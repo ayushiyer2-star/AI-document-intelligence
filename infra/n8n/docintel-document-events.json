@@ -1,0 +1,88 @@
+{
+  "name": "DocIntel – Document Events Router",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "docintel-events",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "a1",
+      "name": "DocIntel Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "docintel-events"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "loose" },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.body.document.risk_level }}",
+              "rightValue": "high",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "a2",
+      "name": "High Risk?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DOCINTEL_API_URL }}/api/workflows/callbacks/n8n",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "X-Service-Key", "value": "={{ $env.DOCINTEL_SERVICE_KEY }}" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"document_id\": \"{{ $json.body.document.id }}\", \"action\": \"escalated\", \"note\": \"Escalated to legal review by n8n\" }",
+        "options": {}
+      },
+      "id": "a3",
+      "name": "Escalate to Legal (callback)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DOCINTEL_API_URL }}/api/workflows/callbacks/n8n",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "X-Service-Key", "value": "={{ $env.DOCINTEL_SERVICE_KEY }}" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"document_id\": \"{{ $json.body.document.id }}\", \"action\": \"archived\", \"note\": \"Auto-filed by n8n\" }",
+        "options": {}
+      },
+      "id": "a4",
+      "name": "Auto-file (callback)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 420]
+    }
+  ],
+  "connections": {
+    "DocIntel Webhook": { "main": [[{ "node": "High Risk?", "type": "main", "index": 0 }]] },
+    "High Risk?": {
+      "main": [
+        [{ "node": "Escalate to Legal (callback)", "type": "main", "index": 0 }],
+        [{ "node": "Auto-file (callback)", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}
