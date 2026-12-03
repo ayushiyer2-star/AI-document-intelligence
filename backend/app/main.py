@@ -5,7 +5,7 @@ from fastapi import Depends, FastAPI, File, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
-from app.api import ai, analytics, approvals, audit, chat, doctypes, documents, evaluation, integrations, search, workflows
+from app.api import ai, analytics, approvals, audit, chat, doctypes, documents, evaluation, integrations, live, search, workflows
 from app.config import settings
 from app.db import SessionLocal, get_db, init_db
 from app.security.auth import get_current_user, require
@@ -57,7 +57,7 @@ async def security_headers(request: Request, call_next):
 
 
 for r in (documents.router, chat.router, search.router, workflows.router, evaluation.router, audit.router,
-          approvals.router, integrations.router, analytics.router, doctypes.router, ai.router):
+          approvals.router, integrations.router, analytics.router, doctypes.router, ai.router, live.router):
     app.include_router(r)
 
 

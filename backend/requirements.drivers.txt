@@ -1,0 +1,4 @@
+# Database drivers for live SQL datasets (LIVE_SQL_CONNECTIONS). PostgreSQL uses psycopg from requirements.txt.
+# Installed in a separate Docker layer so adding a driver doesn't rebuild the large ML layer.
+PyMySQL==1.2.4    # mysql+pymysql:// and mariadb+pymysql://
+pymssql==2.4.6    # mssql+pymssql:// (SQL Server)

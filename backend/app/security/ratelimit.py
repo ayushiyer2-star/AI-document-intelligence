@@ -20,10 +20,14 @@ def _redis():
 
 def check_ai_rate(user_id: str, limit: int | None = None, window: int = 60) -> None:
     """Raise 429 when a user exceeds `limit` AI requests per `window` seconds. Fails open if Redis is down."""
-    limit = limit or settings.ai_requests_per_minute
+    check_rate(user_id, "ai", limit or settings.ai_requests_per_minute, window, "AI requests")
+
+
+def check_rate(user_id: str, bucket: str, limit: int, window: int = 60, what: str = "requests") -> None:
+    """Fixed-window limit of `limit` calls per `window` seconds per user and bucket. Fails open if Redis is down."""
     if limit <= 0:
         return
-    key = f"rl:ai:{user_id}:{int(time.time() // window)}"
+    key = f"rl:{bucket}:{user_id}:{int(time.time() // window)}"
     try:
         r = _redis()
         count = r.incr(key)
@@ -35,6 +39,6 @@ def check_ai_rate(user_id: str, limit: int | None = None, window: int = 60) -> N
     if count > limit:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
-            f"Too many AI requests: the limit is {limit} per minute. Try again shortly.",
+            f"Too many {what}: the limit is {limit} per {'minute' if window == 60 else f'{window} seconds'}. Try again shortly.",
             headers={"Retry-After": str(window)},
         )

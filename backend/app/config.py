@@ -79,6 +79,15 @@ class Settings(BaseSettings):
     inbox_dir: str = "/data/inbox"  # watched-folder connectors may only read below this path
     connector_poll_seconds: int = 300
 
+    # Live datasets (Data analysis page): links, JSON APIs and read-only SQL, fetched by this server
+    # LIVE_SQL_CONNECTIONS is JSON: {"sales": "postgresql+psycopg://reader:pw@host:5432/sales"}. Use read-only logins.
+    live_sql_connections: dict[str, str] = {}
+    live_allow_private_urls: bool = False  # true lets links and APIs reach private/intranet addresses
+    live_max_mb: int = 25
+    live_max_rows: int = 100_000
+    live_timeout_s: float = 60.0
+    live_requests_per_minute: int = 30  # per user
+
     # Observability
     langfuse_enabled: bool = True
     langfuse_host: str = "http://localhost:3001"

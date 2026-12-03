@@ -108,7 +108,7 @@ section+section{border-top:1px solid var(--rule)}
 </header>
 
 <nav class="nav" aria-label="Sections">
-  <a href="#map">Architecture</a><a href="#pipeline">Document pipeline</a><a href="#containers">Containers</a><a href="#jobs">Queues and jobs</a><a href="#chat">Chat</a><a href="#production">Production</a><a href="#cicd">CI/CD</a><a href="#local">Local development</a>
+  <a href="#map">Architecture</a><a href="#pipeline">Document pipeline</a><a href="#containers">Containers</a><a href="#jobs">Queues and jobs</a><a href="#chat">Chat</a><a href="#live">Live data</a><a href="#production">Production</a><a href="#cicd">CI/CD</a><a href="#local">Local development</a>
 </nav>
 
 <section class="band green" id="map">
@@ -205,7 +205,7 @@ section+section{border-top:1px solid var(--rule)}
         <thead><tr><th>Container</th><th>Image</th><th>Port</th><th>Role</th></tr></thead>
         <tbody>
           <tr><td><b>frontend</b></td><td>Built from <code>./frontend</code></td><td class="n">3000</td><td>Next.js web app</td></tr>
-          <tr><td><b>api</b></td><td>Built from <code>./backend</code></td><td class="n">8000</td><td>FastAPI REST API and the AI gateway <code>/api/ai/*</code></td></tr>
+          <tr><td><b>api</b></td><td>Built from <code>./backend</code></td><td class="n">8000</td><td>FastAPI REST API, the AI gateway <code>/api/ai/*</code> and live-data fetches <code>/api/live/*</code></td></tr>
           <tr><td><b>worker</b></td><td>Same backend image</td><td class="n">none</td><td>Celery worker for all four queues</td></tr>
           <tr><td><b>beat</b></td><td>Same backend image</td><td class="n">none</td><td>Celery beat, starts the timed jobs</td></tr>
           <tr><td><b>postgres</b></td><td>postgres:16-alpine</td><td class="n">5432</td><td>App records; also the Keycloak, Langfuse and n8n databases</td></tr>
@@ -267,6 +267,20 @@ section+section{border-top:1px solid var(--rule)}
   </div>
 </section>
 
+<section class="band" id="live">
+  <div class="wrap">
+    <h2>Live datasets are fetched by the API, refreshed by the page</h2>
+    <div class="flow">
+      <div><b>Data analysis page</b>Refresh button or a timer, every minute to every day</div>
+      <div><b>/api/live/*</b>Checks role and the per-user rate limit, then writes an audit entry</div>
+      <div class="hot"><b>Source</b>A CSV, Excel or JSON link, a REST API, or a read-only SQL query</div>
+      <div><b>CSV or Excel back</b>JSON records are flattened to columns; at most 100,000 rows</div>
+      <div><b>Browser</b>Re-profiles the rows; the dashboard, insights, search and chat update</div>
+    </div>
+    <p>Links and APIs: every redirect must point to a public address unless <code>LIVE_ALLOW_PRIVATE_URLS=true</code>, an API's auth header goes only to that API's own host, and downloads stop at <code>LIVE_MAX_MB</code>. SQL: connections come from <code>LIVE_SQL_CONNECTIONS</code> in <code>.env</code> (PostgreSQL, MySQL/MariaDB, SQL Server); browsers see only their names, each query must be one <code>SELECT</code> or <code>WITH</code>, and the database session is read-only with a timeout. SQL needs the <code>data:query</code> permission (analyst and admin).</p>
+  </div>
+</section>
+
 <section class="band" id="production">
   <div class="wrap cols">
     <div>
@@ -322,7 +336,7 @@ section+section{border-top:1px solid var(--rule)}
     </div>
     <div>
       <h2>The standalone page</h2>
-      <p><code>docintel.html</code> is served by <code>serve-docintel.py</code> on <code>localhost:8765</code>; <code>start-docintel.cmd</code> starts the containers first if the API is down. It keeps documents in the browser (localStorage and IndexedDB) and uses the backend only for Claude, through <code>/api/ai/*</code>.</p>
+      <p><code>docintel.html</code> is served by <code>serve-docintel.py</code> on <code>localhost:8765</code>; <code>start-docintel.cmd</code> starts the containers first if the API is down. It keeps documents in the browser (localStorage and IndexedDB) and uses the backend only for Claude, through <code>/api/ai/*</code>, and to fetch live datasets, through <code>/api/live/*</code>.</p>
     </div>
   </div>
 </section>
