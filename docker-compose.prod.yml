@@ -1,0 +1,159 @@
+# DocIntel — production overlay.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production up -d --build
+#
+# What changes versus the development stack:
+#   * every secret is mandatory (compose refuses to start when one is missing) and the API refuses to start
+#     with built-in defaults (APP_ENV=production → Settings.production_problems)
+#   * sign-in is required (Keycloak, production mode), ClamAV fails closed, the dev user is gone
+#   * only Caddy (TLS on 443) is published; databases, queues and admin consoles stay on the internal network
+#   * containers restart automatically and log rotation is bounded
+
+x-prod: &prod
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+x-backend-prod: &backend-prod
+  <<: *prod
+  env_file: !override [.env.production]
+  environment:
+    APP_ENV: production
+    AUTH_ENABLED: "true"
+    CLAMAV_FAIL_CLOSED: "true"
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set ANTHROPIC_API_KEY}
+    DATABASE_URL: postgresql+psycopg://docintel:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/docintel
+    REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
+    QDRANT_URL: http://qdrant:6333
+    ELASTICSEARCH_URL: http://elasticsearch:9200
+    MINIO_ENDPOINT: minio:9000
+    MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?set MINIO_ACCESS_KEY}
+    MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY}
+    CLAMAV_HOST: clamav
+    KEYCLOAK_URL: https://${AUTH_DOMAIN:?set AUTH_DOMAIN}
+    KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+    SERVICE_API_KEY: ${SERVICE_API_KEY:?set SERVICE_API_KEY}
+    SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY}
+    CORS_ORIGINS: '["https://${APP_DOMAIN:?set APP_DOMAIN}"]'
+    PUBLIC_BASE_URL: https://${APP_DOMAIN}
+    LANGFUSE_HOST: http://langfuse:3000
+    LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:?set LANGFUSE_PUBLIC_KEY}
+    LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:?set LANGFUSE_SECRET_KEY}
+    N8N_WEBHOOK_BASE_URL: http://n8n:5678/webhook
+
+services:
+  postgres:
+    <<: *prod
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    ports: !reset []
+
+  redis:
+    <<: *prod
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    ports: !reset []
+
+  qdrant:
+    <<: *prod
+    ports: !reset []
+
+  elasticsearch:
+    <<: *prod
+    environment:
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+    ports: !reset []
+
+  minio:
+    <<: *prod
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?set MINIO_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY}
+    ports: !reset []
+
+  clamav:
+    <<: *prod
+    ports: !reset []
+
+  keycloak:
+    <<: *prod
+    command: start --import-realm --optimized=false
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?set KEYCLOAK_ADMIN}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      KC_HOSTNAME: https://${AUTH_DOMAIN:?set AUTH_DOMAIN}
+      KC_HTTP_ENABLED: "true"          # TLS terminates at Caddy
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN}  # substituted into the realm's redirect URIs on import
+    ports: !reset []
+    volumes: !override
+      # Production realm: no demo users (create real ones in the admin console), TLS + password policy enforced
+      - ./infra/keycloak/docintel-realm.prod.json:/opt/keycloak/data/import/docintel-realm.json:ro
+
+  n8n:
+    <<: *prod
+    environment:
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      N8N_SECURE_COOKIE: "true"
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?set N8N_ENCRYPTION_KEY}
+      DOCINTEL_SERVICE_KEY: ${SERVICE_API_KEY:?set SERVICE_API_KEY}
+    ports: !reset []
+
+  langfuse:
+    <<: *prod
+    environment:
+      DATABASE_URL: postgresql://docintel:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/langfuse
+      NEXTAUTH_URL: https://${APP_DOMAIN:?set APP_DOMAIN}/langfuse
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:?set LANGFUSE_NEXTAUTH_SECRET}
+      SALT: ${LANGFUSE_SALT:?set LANGFUSE_SALT}
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_ADMIN_PASSWORD:?set LANGFUSE_ADMIN_PASSWORD}
+    ports: !reset []
+
+  api:
+    <<: *backend-prod
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips="*"
+    ports: !reset []
+    volumes: !override
+      - hf_cache:/root/.cache/huggingface
+      - paddle_cache:/root/.paddlex
+      - paddleocr_cache:/root/.paddleocr
+      - ./inbox:/data/inbox
+
+  worker:
+    <<: *backend-prod
+
+  beat:
+    <<: *backend-prod
+
+  frontend:
+    <<: *prod
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: https://${API_DOMAIN:?set API_DOMAIN}
+        NEXT_PUBLIC_AUTH_ENABLED: "true"
+        NEXT_PUBLIC_KEYCLOAK_URL: https://${AUTH_DOMAIN:?set AUTH_DOMAIN}
+    ports: !reset []
+
+  caddy:
+    <<: *prod
+    image: caddy:2.8-alpine
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN}
+      AUTH_DOMAIN: ${AUTH_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [frontend, api, keycloak]
+
+volumes:
+  caddy_data:
+  caddy_config:

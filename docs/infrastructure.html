@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocIntel infrastructure</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical reference for the people who run DocIntel
+   IDEA a product changelog sheet: finding as headline, the system drawn full width, figures in one ruled row
+   PICTURE the architecture map on a signal-green band: who calls whom, with labelled arrows
+   COLOUR white ground, ink #0b0b10, signal green #00a862 band, mist #eafaf2; night #07130d
+   TYPE Space Grotesk 500 for titles and figures, Inter for text
+   LAYOUT title and figures across the top, map at full bleed beneath; sections below in two columns, stacked under 600px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e6f4ec);--mute:light-dark(#4b5058,#a3b7ab);--band:light-dark(#00a862,#0c3a25);--bink:light-dark(#0b0b10,#eafaf2);--mist:light-dark(#eafaf2,#0b2418);--rule:light-dark(#d8dde2,#1e3a2c);--box:light-dark(#ffffff,#07130d);--gtext:light-dark(#00754a,#45dd9c);--warn:light-dark(#fff4e0,#2a2110);--warnrule:light-dark(#e2a33a,#a87a2a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-weight:500;letter-spacing:-.02em}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;margin:0 0 14px;max-width:20em;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 12px;text-wrap:balance}
+h3{font-size:19px;line-height:1.2;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+code{font:14px/1.4 ui-monospace,"Cascadia Mono",Consolas,monospace;overflow-wrap:anywhere}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{font-size:18px;color:var(--mute);max-width:62ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--rule);margin-top:26px}
+.figs div{padding:14px 16px 14px 0}
+.num{font-size:clamp(34px,4vw,44px);line-height:1}
+.figs span{display:block;color:var(--mute);font-size:14px;margin-top:6px}
+.nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:12px max(5vw,16px);border-bottom:1px solid var(--rule);background:var(--bg)}
+.nav a{flex:none;text-decoration:none;font-size:14px;padding:10px 12px;border-radius:6px;min-height:44px;display:flex;align-items:center}
+.nav a:hover,.nav a:focus-visible{background:var(--mist);outline:none}
+@media(min-width:900px){.nav{position:sticky;top:0;z-index:5}}
+.green{background:var(--band);color:var(--bink)}
+.scroll{overflow-x:auto}
+#map{padding-left:max(2vw,12px);padding-right:max(2vw,12px)}
+.map{display:block;width:100%;min-width:700px;max-width:1120px;height:auto;margin:0 auto}
+.map .bx rect{fill:var(--box);stroke:currentColor;stroke-width:1.3}
+.map .bx text{fill:var(--ink)}
+.map .ext rect{stroke-dasharray:6 4}
+.map .hub rect{stroke-width:2.6}
+.map .door rect{fill:var(--ink);stroke:none}
+.map .door text{fill:var(--bg)}
+.map .zone{fill:var(--mist);stroke:currentColor;stroke-width:.8;stroke-opacity:.5}
+.map .zh{fill:var(--ink);font-size:13.5px;font-weight:600}
+.map .t{font:600 17px "Space Grotesk",Inter,sans-serif}
+.map .s{font-size:14.5px}
+.map .lb{fill:currentColor;font-size:14.5px;font-weight:500}
+.map .ar{stroke:currentColor;stroke-width:1.6;fill:none}
+figure{margin:0}
+figcaption{max-width:1120px;margin:16px auto 0;font-size:15px}
+.cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:clamp(24px,4vw,56px);align-items:start}
+.route{list-style:none;margin:8px 0 0;padding:0}
+.route li{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:16px}
+.route .pct{font-family:"Space Grotesk",Inter,sans-serif;font-size:22px;text-align:right;padding-top:2px;white-space:nowrap}
+.route .step{border-left:3px solid var(--band);padding:0 0 22px 22px;position:relative}
+.route .step::before{content:"";position:absolute;left:-9px;top:6px;width:15px;height:15px;border-radius:50%;background:var(--bg);border:3px solid var(--band)}
+.route li:last-child .step{border-left-color:transparent}
+.tag{display:inline-block;font-size:13px;background:var(--mist);border-radius:4px;padding:2px 8px;margin:0 6px 6px 0;white-space:nowrap}
+.panel{background:var(--mist);border-radius:8px;padding:20px 22px}
+.panel h3{margin-bottom:10px}
+.panel ul{margin:0;padding-left:18px}
+.panel li{margin-bottom:10px}
+@media(min-width:900px){.sticky{position:sticky;top:84px}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;border-bottom:2px solid var(--ink);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--rule);padding:9px 10px 9px 0;vertical-align:top}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22em),1fr));gap:clamp(24px,4vw,48px)}
+.flow{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;margin:14px 0 16px}
+.flow div{flex:1 1 9.5em;border:1.5px solid var(--ink);border-radius:8px;padding:12px 14px;font-size:15px;background:var(--box)}
+.flow b{display:block;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;font-size:16px;margin-bottom:2px}
+.flow div.hot{background:var(--band);color:var(--bink);border-color:var(--band)}
+pre{overflow-x:auto;background:var(--mist);border-radius:8px;padding:16px;margin:0}
+.copyrow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:18px 0 8px}
+button{font:500 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:6px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--mist)}
+button:focus-visible,.nav a:focus-visible{outline:3px solid var(--gtext);outline-offset:2px}
+.gap{background:var(--warn);border-left:4px solid var(--warnrule);border-radius:6px;padding:14px 18px;margin-top:18px}
+.mute{color:var(--mute)}
+.small{font-size:14px;color:var(--mute)}
+section+section{border-top:1px solid var(--rule)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);flex:none}.cols{grid-template-columns:minmax(0,1fr)}.route li{grid-template-columns:4em minmax(0,1fr);gap:10px}.route .pct{font-size:18px}}
+@media(max-width:899px){.cols{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap">
+    <h1>DocIntel runs as 13 containers with one public entry point</h1>
+    <p class="lede">The FastAPI API is the hub. Slow work (virus scan, OCR, indexing and the Claude analysis) runs in a Celery worker, so an upload returns at once. In production only Caddy is reachable from outside, and the only AI traffic that leaves your servers is the call to the Claude API.</p>
+    <div class="figs">
+      <div><div class="num">13</div><span>Docker containers</span></div>
+      <div><div class="num">443</div><span>Only open port in production</span></div>
+      <div><div class="num">4</div><span>Celery task queues</span></div>
+      <div><div class="num">3</div><span>Scheduled jobs</span></div>
+      <div><div class="num">1</div><span>Outside AI service: Claude</span></div>
+    </div>
+  </div>
+</header>
+
+<nav class="nav" aria-label="Sections">
+  <a href="#map">Architecture</a><a href="#pipeline">Document pipeline</a><a href="#containers">Containers</a><a href="#jobs">Queues and jobs</a><a href="#chat">Chat</a><a href="#production">Production</a><a href="#cicd">CI/CD</a><a href="#local">Local development</a>
+</nav>
+
+<section class="band green" id="map">
+  <figure>
+    <div class="scroll">
+      <svg class="map" viewBox="0 0 960 606" role="img" aria-label="Users reach Caddy over HTTPS; Caddy routes three domains to Keycloak, the Next.js frontend and the FastAPI API. The API queues tasks in Redis for the Celery worker, which writes to Postgres, Qdrant, Elasticsearch and MinIO and calls Claude for analysis. The API also calls Claude for chat.">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+
+        <g class="bx"><rect x="280" y="16" width="180" height="50" rx="8"/><text class="t" x="370" y="37" text-anchor="middle">Users</text><text class="s" x="370" y="56" text-anchor="middle">In a web browser</text></g>
+        <line class="ar" x1="370" y1="66" x2="370" y2="96" marker-end="url(#ah)"/>
+        <text class="lb" x="380" y="86">HTTPS</text>
+
+        <g class="bx door"><rect x="40" y="100" width="660" height="46" rx="8"/><text class="t" x="370" y="128" text-anchor="middle">Caddy reverse proxy · the only open ports, 80 and 443</text></g>
+
+        <line class="ar" x1="130" y1="146" x2="130" y2="186" marker-end="url(#ah)"/><text class="lb" x="140" y="171">auth domain</text>
+        <line class="ar" x1="370" y1="146" x2="370" y2="186" marker-end="url(#ah)"/><text class="lb" x="380" y="171">app domain</text>
+        <line class="ar" x1="610" y1="146" x2="610" y2="186" marker-end="url(#ah)"/><text class="lb" x="620" y="171">API domain</text>
+
+        <g class="bx"><rect x="40" y="190" width="180" height="56" rx="8"/><text class="t" x="130" y="214" text-anchor="middle">Keycloak</text><text class="s" x="130" y="235" text-anchor="middle">Sign-in, roles · 8080</text></g>
+        <g class="bx"><rect x="280" y="190" width="180" height="56" rx="8"/><text class="t" x="370" y="214" text-anchor="middle">Next.js frontend</text><text class="s" x="370" y="235" text-anchor="middle">Web app · 3000</text></g>
+        <g class="bx hub"><rect x="520" y="190" width="180" height="56" rx="8"/><text class="t" x="610" y="214" text-anchor="middle">FastAPI API</text><text class="s" x="610" y="235" text-anchor="middle">AI gateway · 8000</text></g>
+
+        <line class="ar" x1="700" y1="218" x2="776" y2="218" marker-end="url(#ah)"/><text class="lb" x="738" y="208" text-anchor="middle">chat</text>
+
+        <line class="ar" x1="585" y1="246" x2="442" y2="287" marker-end="url(#ah)"/><text class="lb" x="497" y="262" text-anchor="end">queues tasks</text>
+
+        <g class="bx"><rect x="40" y="290" width="180" height="56" rx="8"/><text class="t" x="130" y="314" text-anchor="middle">Celery beat</text><text class="s" x="130" y="335" text-anchor="middle">Timed jobs</text></g>
+        <g class="bx"><rect x="280" y="290" width="180" height="56" rx="8"/><text class="t" x="370" y="314" text-anchor="middle">Redis</text><text class="s" x="370" y="335" text-anchor="middle">Task queue · 6379</text></g>
+        <g class="bx"><rect x="520" y="290" width="180" height="56" rx="8"/><text class="t" x="610" y="314" text-anchor="middle">Celery worker</text><text class="s" x="610" y="335" text-anchor="middle">Scan, OCR, analyze</text></g>
+
+        <line class="ar" x1="220" y1="318" x2="276" y2="318" marker-end="url(#ah)"/><text class="lb" x="248" y="308" text-anchor="middle">timer</text>
+        <line class="ar" x1="460" y1="318" x2="516" y2="318" marker-end="url(#ah)"/><text class="lb" x="488" y="308" text-anchor="middle">tasks</text>
+        <line class="ar" x1="700" y1="318" x2="776" y2="318" marker-end="url(#ah)"/><text class="lb" x="738" y="308" text-anchor="middle">analysis</text>
+
+        <g class="bx ext"><rect x="780" y="190" width="150" height="156" rx="8"/><text class="t" x="855" y="262" text-anchor="middle">Claude API</text><text class="s" x="855" y="283" text-anchor="middle">Runs at Anthropic</text></g>
+
+        <line class="ar" x1="560" y1="346" x2="560" y2="388" marker-end="url(#ah)"/><text class="lb" x="568" y="373">writes</text>
+        <path class="ar" d="M855 406V374H650V350" marker-end="url(#ah)"/>
+        <g class="bx ext"><rect x="780" y="406" width="150" height="56" rx="8"/><text class="t" x="855" y="430" text-anchor="middle">File sources</text><text class="s" x="855" y="451" text-anchor="middle">Drive, M365, inbox</text></g>
+
+        <rect class="zone" x="24" y="390" width="692" height="94" rx="10"/>
+        <text class="zh" x="40" y="409">Data stores · the worker writes, the API reads</text>
+        <g class="bx"><rect x="40" y="418" width="150" height="52" rx="8"/><text class="t" x="115" y="440" text-anchor="middle">Postgres</text><text class="s" x="115" y="460" text-anchor="middle">Records · 5432</text></g>
+        <g class="bx"><rect x="210" y="418" width="150" height="52" rx="8"/><text class="t" x="285" y="440" text-anchor="middle">Qdrant</text><text class="s" x="285" y="460" text-anchor="middle">Vectors · 6333</text></g>
+        <g class="bx"><rect x="380" y="418" width="150" height="52" rx="8"/><text class="t" x="455" y="440" text-anchor="middle">Elasticsearch</text><text class="s" x="455" y="460" text-anchor="middle">Keywords · 9200</text></g>
+        <g class="bx"><rect x="550" y="418" width="150" height="52" rx="8"/><text class="t" x="625" y="440" text-anchor="middle">MinIO</text><text class="s" x="625" y="460" text-anchor="middle">Files · 9010</text></g>
+
+        <rect class="zone" x="24" y="498" width="692" height="94" rx="10"/>
+        <text class="zh" x="40" y="517">Shared services · called by the API and the worker</text>
+        <g class="bx"><rect x="40" y="526" width="207" height="52" rx="8"/><text class="t" x="143" y="548" text-anchor="middle">ClamAV</text><text class="s" x="143" y="568" text-anchor="middle">Virus scan · 3310</text></g>
+        <g class="bx"><rect x="267" y="526" width="206" height="52" rx="8"/><text class="t" x="370" y="548" text-anchor="middle">n8n</text><text class="s" x="370" y="568" text-anchor="middle">Automations · 5678</text></g>
+        <g class="bx"><rect x="493" y="526" width="207" height="52" rx="8"/><text class="t" x="596" y="548" text-anchor="middle">Langfuse</text><text class="s" x="596" y="568" text-anchor="middle">AI call traces · 3001</text></g>
+
+        <text class="lb" x="780" y="546">Dashed boxes run</text>
+        <text class="lb" x="780" y="565">outside your servers</text>
+      </svg>
+    </div>
+    <figcaption>The production layout: Caddy routes each domain to one container, the API hands slow work to the worker through Redis, and only Claude and the file sources sit outside. Port numbers are the development ports; in production none of them is published. Without the production overlay there is no Caddy, and each container answers on its own localhost port.</figcaption>
+  </figure>
+</section>
+
+<section class="band" id="pipeline">
+  <div class="wrap cols">
+    <div>
+      <h2>Every document passes the same five stations</h2>
+      <p class="mute">The percentage is the progress shown to the user at each station, taken from <code>backend/app/workers/tasks.py</code>.</p>
+      <ol class="route">
+        <li><div class="pct">0%</div><div class="step"><h3>Upload or connector</h3><p>The API, or a connector, stores the original file in MinIO, adds the document row in Postgres and queues <code>process_document</code>.</p><span class="tag">api</span><span class="tag">MinIO</span><span class="tag">Postgres</span></div></li>
+        <li><div class="pct">5%</div><div class="step"><h3>1. Virus scan</h3><p>The worker pulls the file back from MinIO and ClamAV scans the bytes.</p><span class="tag">documents queue</span><span class="tag">ClamAV</span></div></li>
+        <li><div class="pct">10%</div><div class="step"><h3>2. Parse and OCR</h3><p>Docling and PyMuPDF read the text, pages and tables; PaddleOCR reads scanned pages. A file with no readable text fails here.</p><span class="tag">documents queue</span><span class="tag">Docling, PyMuPDF, PaddleOCR</span></div></li>
+        <li><div class="pct">60%</div><div class="step"><h3>3. Chunk, embed, index</h3><p>Old index entries for the document are deleted first, so a re-run is clean. Chunks get local MiniLM embeddings (384 numbers each) in Qdrant and full text in Elasticsearch.</p><span class="tag">documents queue</span><span class="tag">Qdrant</span><span class="tag">Elasticsearch</span></div></li>
+        <li><div class="pct">75%</div><div class="step"><h3>4. AI analysis</h3><p>A LangGraph flow asks Claude for the type, summary, extracted fields, risks with a score, and personal data found. The document is then marked completed, with its processing time.</p><span class="tag">analysis queue</span><span class="tag">Claude API</span></div></li>
+        <li><div class="pct">100%</div><div class="step"><h3>5. Workflows</h3><p>The <code>document.analyzed</code> event runs the workflow rules: approvals, notifications and n8n webhooks.</p><span class="tag">workflows queue</span><span class="tag">n8n</span></div></li>
+      </ol>
+    </div>
+    <aside class="panel sticky">
+      <h3>When a step goes wrong</h3>
+      <ul>
+        <li><b>Malware found:</b> the file moves to quarantine in MinIO, the document is marked quarantined, and the <code>document.quarantined</code> workflows run.</li>
+        <li><b>Scanner down:</b> in development the scan is skipped and noted on the document; in production the file is blocked (<code>CLAMAV_FAIL_CLOSED=true</code>).</li>
+        <li><b>Errors:</b> processing and analysis retry before the document is marked failed with the error text. A file with no readable text fails at once.</li>
+        <li><b>Worker crash:</b> every 10 minutes Celery beat re-queues documents stuck mid-pipeline for over 45 minutes.</li>
+      </ul>
+    </aside>
+  </div>
+</section>
+
+<section class="band" id="containers">
+  <div class="wrap">
+    <h2>13 containers, three built from this repo</h2>
+    <p class="mute">From <code>docker-compose.yml</code>. Ports are the host ports in development.</p>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Container</th><th>Image</th><th>Port</th><th>Role</th></tr></thead>
+        <tbody>
+          <tr><td><b>frontend</b></td><td>Built from <code>./frontend</code></td><td class="n">3000</td><td>Next.js web app</td></tr>
+          <tr><td><b>api</b></td><td>Built from <code>./backend</code></td><td class="n">8000</td><td>FastAPI REST API and the AI gateway <code>/api/ai/*</code></td></tr>
+          <tr><td><b>worker</b></td><td>Same backend image</td><td class="n">none</td><td>Celery worker for all four queues</td></tr>
+          <tr><td><b>beat</b></td><td>Same backend image</td><td class="n">none</td><td>Celery beat, starts the timed jobs</td></tr>
+          <tr><td><b>postgres</b></td><td>postgres:16-alpine</td><td class="n">5432</td><td>App records; also the Keycloak, Langfuse and n8n databases</td></tr>
+          <tr><td><b>redis</b></td><td>redis:7-alpine</td><td class="n">6379</td><td>Celery task queue</td></tr>
+          <tr><td><b>qdrant</b></td><td>qdrant 1.12.4</td><td class="n">6333</td><td>Vector search</td></tr>
+          <tr><td><b>elasticsearch</b></td><td>elasticsearch 8.15.3</td><td class="n">9200</td><td>Keyword search; one node, 512 MB heap</td></tr>
+          <tr><td><b>minio</b></td><td>Built from <code>./infra/minio</code></td><td class="n">9010, 9011</td><td>Original and quarantined files; 9011 is the console</td></tr>
+          <tr><td><b>clamav</b></td><td>clamav 1.4</td><td class="n">3310</td><td>Virus scanning</td></tr>
+          <tr><td><b>keycloak</b></td><td>keycloak 26.0</td><td class="n">8080</td><td>Sign-in and roles; realm from <code>infra/keycloak</code></td></tr>
+          <tr><td><b>n8n</b></td><td>n8n 1.70.3</td><td class="n">5678</td><td>Automations: document events, Google Drive import</td></tr>
+          <tr><td><b>langfuse</b></td><td>langfuse 2</td><td class="n">3001</td><td>Traces of every Claude call</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small" style="margin-top:14px">Named volumes keep data across restarts: pg_data, qdrant_data, es_data, minio_data, clamav_data, n8n_data, plus model caches (hf_cache, paddle_cache, paddleocr_cache). The <code>./inbox</code> folder is mounted for the watched-folder connector.</p>
+  </div>
+</section>
+
+<section class="band" id="jobs">
+  <div class="wrap">
+    <h2>Four queues keep slow work off the request path</h2>
+    <div class="two">
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Queue</th><th>Tasks</th></tr></thead>
+          <tbody>
+            <tr><td><b>documents</b></td><td><code>process_document</code>, <code>run_connector</code>, <code>poll_connectors</code>, <code>requeue_stuck_documents</code></td></tr>
+            <tr><td><b>analysis</b></td><td><code>analyze_document</code></td></tr>
+            <tr><td><b>workflows</b></td><td><code>run_document_workflows</code>, <code>slack_answer</code></td></tr>
+            <tr><td><b>evaluation</b></td><td><code>run_evaluation</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Timed job (Celery beat)</th><th>Every</th></tr></thead>
+          <tbody>
+            <tr><td>Re-queue stuck documents</td><td class="n">10 min</td></tr>
+            <tr><td>Remind about overdue approvals</td><td class="n">30 min</td></tr>
+            <tr><td>Poll the file connectors</td><td class="n">Set in config</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="chat">
+  <div class="wrap">
+    <h2>Chat answers come from your own documents</h2>
+    <div class="flow">
+      <div><b>Question</b>From the web app</div>
+      <div><b>AI gateway</b>Checks role, rate limit and allowed model</div>
+      <div><b>Hybrid search</b>Qdrant vectors and Elasticsearch keywords</div>
+      <div class="hot"><b>Claude</b>Writes the answer from the best passages</div>
+      <div><b>Streamed reply</b>Sent back as server-sent events</div>
+    </div>
+    <p>Each call is traced in Langfuse and written to the audit log. The gateway allows three models: Claude Opus 5.5, Sonnet 5.5 and Haiku 5.5. The key, <code>ANTHROPIC_API_KEY</code>, lives only in the server's <code>.env</code> and never reaches the browser.</p>
+  </div>
+</section>
+
+<section class="band" id="production">
+  <div class="wrap cols">
+    <div>
+      <h2>Production adds one overlay file and Caddy</h2>
+      <p class="mute"><code>docker-compose.prod.yml</code> goes on top of the development file and changes:</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Area</th><th>In production</th></tr></thead>
+          <tbody>
+            <tr><td><b>Ports</b></td><td>Every container's ports are removed; only Caddy publishes 80 and 443.</td></tr>
+            <tr><td><b>Secrets</b></td><td>Each one is required from <code>.env.production</code>; Compose refuses to start if one is missing.</td></tr>
+            <tr><td><b>Sign-in</b></td><td>Always on (<code>AUTH_ENABLED=true</code>). Keycloak runs in production mode with a realm that has no demo users.</td></tr>
+            <tr><td><b>Virus scan</b></td><td>Fail closed: a file that can't be scanned is blocked.</td></tr>
+            <tr><td><b>Redis</b></td><td>Password required; data saved to disk.</td></tr>
+            <tr><td><b>API</b></td><td>Two server processes, trusting Caddy's proxy headers.</td></tr>
+            <tr><td><b>Operations</b></td><td>Containers restart unless stopped; logs rotate at 20 MB, five files kept.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="copyrow"><b>Start command</b><button type="button" id="copy">Copy</button></div>
+      <pre><code id="cmd">docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production up -d --build</code></pre>
+    </div>
+    <aside class="panel sticky">
+      <h3>Caddy routes three domains</h3>
+      <ul>
+        <li><b>APP_DOMAIN</b> to the frontend, which can't be framed by other sites.</li>
+        <li><b>API_DOMAIN</b> to the API, with uploads up to 110 MB and streamed replies passed through unbuffered.</li>
+        <li><b>AUTH_DOMAIN</b> to Keycloak, with its <code>/admin</code> console returning 404 from outside.</li>
+      </ul>
+      <p class="small" style="margin:10px 0 0">All three get automatic HTTPS certificates from Let's Encrypt, plus HSTS, nosniff and Referrer-Policy headers. File: <code>infra/caddy/Caddyfile</code>.</p>
+    </aside>
+  </div>
+</section>
+
+<section class="band" id="cicd">
+  <div class="wrap">
+    <h2>CI checks every change and publishes images from main</h2>
+    <div class="flow">
+      <div><b>Backend job</b>Python 3.11: ruff, then pytest</div>
+      <div><b>Frontend job</b>Node 20: npm ci, lint, build</div>
+      <div class="hot"><b>Images job</b>Pushes to main only: backend and frontend images to GitHub Container Registry, tagged with the commit</div>
+    </div>
+    <div class="gap"><b>Gap:</b> there's no deploy step. The production start command builds images on the server (<code>--build</code>) rather than pulling the ones CI publishes, so deploying is manual today.</div>
+    <p class="small" style="margin-top:12px">File: <code>.github/workflows/ci.yml</code>. Image builds reuse the GitHub Actions cache.</p>
+  </div>
+</section>
+
+<section class="band" id="local">
+  <div class="wrap two">
+    <div>
+      <h2>On a development machine</h2>
+      <p>No Caddy: <code>docker compose up -d</code> starts the 13 containers and each answers on its localhost port from the table above. Development mode keeps Keycloak's demo realm and Elasticsearch without security.</p>
+    </div>
+    <div>
+      <h2>The standalone page</h2>
+      <p><code>docintel.html</code> is served by <code>serve-docintel.py</code> on <code>localhost:8765</code>; <code>start-docintel.cmd</code> starts the containers first if the API is down. It keeps documents in the browser (localStorage and IndexedDB) and uses the backend only for Claude, through <code>/api/ai/*</code>.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="band"><p class="small wrap">Written from the project's <code>docker-compose.yml</code>, <code>docker-compose.prod.yml</code>, <code>infra/caddy/Caddyfile</code>, <code>.github/workflows/ci.yml</code> and <code>backend/app/workers</code>, 3 December 2026.</p></footer>
+
+<script>
+{
+  for (const t of document.querySelectorAll('table.stack')) {
+    const heads = [...t.rows[0].cells].map(c => c.textContent);
+    for (const r of [...t.rows].slice(1)) [...r.cells].forEach((c, i) => { c.dataset.l = heads[i] || ''; });
+  }
+  const btn = document.getElementById('copy');
+  const cmd = document.getElementById('cmd');
+  btn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(cmd.textContent); btn.textContent = 'Copied'; }
+    catch (e) { btn.textContent = 'Select the text to copy'; }
+    setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
+  });
+}
+</script>
+</body>
+</html>

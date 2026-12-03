@@ -1,0 +1,39 @@
+# TLS reverse proxy for the production overlay (docker-compose.prod.yml).
+# Caddy obtains and renews Let's Encrypt certificates automatically for the three hostnames.
+{
+	email {$ACME_EMAIL}
+}
+
+(secure_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+{$APP_DOMAIN} {
+	import secure_headers
+	header X-Frame-Options "DENY"
+	reverse_proxy frontend:3000
+}
+
+{$API_DOMAIN} {
+	import secure_headers
+	request_body {
+		max_size 110MB
+	}
+	# Server-sent events (chat streaming) must not be buffered
+	reverse_proxy api:8000 {
+		flush_interval -1
+	}
+}
+
+{$AUTH_DOMAIN} {
+	import secure_headers
+	# The Keycloak admin console is only reachable from the internal network
+	@admin path /admin*
+	respond @admin 404
+	reverse_proxy keycloak:8080
+}
