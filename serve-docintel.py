@@ -5,8 +5,10 @@ would list and serve them). This server answers /docintel.html (and redirects / 
 else. The page is read from disk on every request, so edits show up on reload.
 
 Usage:  python serve-docintel.py [port]
+        DOCINTEL_HOST=0.0.0.0 python serve-docintel.py 8765   (inside the "page" container of docker-compose.yml)
 """
 
+import os
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -53,7 +55,8 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    host = os.environ.get("DOCINTEL_HOST", "127.0.0.1")  # loopback only unless a container publishes it
+    httpd = ThreadingHTTPServer((host, port), Handler)
     print(f"Serving {PAGE.name} on http://localhost:{port}/docintel.html (only this file)")
     try:
         httpd.serve_forever()
