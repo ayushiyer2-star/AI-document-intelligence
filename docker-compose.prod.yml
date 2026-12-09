@@ -139,6 +139,10 @@ services:
         NEXT_PUBLIC_KEYCLOAK_URL: https://${AUTH_DOMAIN:?set AUTH_DOMAIN}
     ports: !reset []
 
+  page:
+    profiles: ["standalone-page"]  # the single-user standalone page is for local development only
+    ports: !reset []
+
   caddy:
     <<: *prod
     image: caddy:2.8-alpine

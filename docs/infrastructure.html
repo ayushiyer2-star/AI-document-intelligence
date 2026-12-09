@@ -332,11 +332,11 @@ section+section{border-top:1px solid var(--rule)}
   <div class="wrap two">
     <div>
       <h2>On a development machine</h2>
-      <p>No Caddy: <code>docker compose up -d</code> starts the 13 containers and each answers on its localhost port from the table above. Development mode keeps Keycloak's demo realm and Elasticsearch without security.</p>
+      <p>No Caddy: <code>docker compose up -d</code> starts the 13 containers, each on its localhost port from the table above, plus a small <code>page</code> container that serves the standalone page. Development mode keeps Keycloak's demo realm and Elasticsearch without security.</p>
     </div>
     <div>
       <h2>The standalone page</h2>
-      <p><code>docintel.html</code> is served by <code>serve-docintel.py</code> on <code>localhost:8765</code>; <code>start-docintel.cmd</code> starts the containers first if the API is down. It keeps documents in the browser (localStorage and IndexedDB) and uses the backend only for Claude, through <code>/api/ai/*</code>, and to fetch live datasets, through <code>/api/live/*</code>.</p>
+      <p><code>docintel.html</code> is served on <code>localhost:8765</code> by the stack's <code>page</code> container (<code>serve-docintel.py</code>, which serves only that file); double-clicking the file opens that address, and <code>start-docintel.cmd</code> starts the containers first if the API is down. It keeps documents in the browser (localStorage and IndexedDB) and uses the backend only for Claude, through <code>/api/ai/*</code>, and to fetch live datasets, through <code>/api/live/*</code>.</p>
     </div>
   </div>
 </section>
