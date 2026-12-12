@@ -40,3 +40,7 @@ inbox/*
 .DS_Store
 Thumbs.db
 *.log
+
+# Frontend test output
+frontend/test-results/
+frontend/playwright-report/
