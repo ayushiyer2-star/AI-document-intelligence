@@ -49,13 +49,25 @@ Next.js 15 + TS + Tailwind + shadcn/ui  ──►  FastAPI  ──►  PostgreSQ
 
 ## Quick start (Docker)
 
-Prerequisites: **Docker Desktop** (8 GB RAM or more allocated) and an **Anthropic API key** (console.anthropic.com).
+Prerequisites: **Docker** with Compose v2 (Docker Desktop on Windows and macOS, Docker Engine plus the compose plugin on Linux) with 8 GB RAM or more available, and an **Anthropic API key** (console.anthropic.com).
+
+Windows (PowerShell):
 
 ```powershell
 Copy-Item .env.example .env
 notepad .env   # set ANTHROPIC_API_KEY=...
 docker compose up -d --build
 ```
+
+macOS / Linux:
+
+```bash
+cp .env.example .env
+${EDITOR:-nano} .env   # set ANTHROPIC_API_KEY=...
+docker compose up -d --build
+```
+
+On Linux, add your user to the `docker` group (or use `sudo docker compose`). On Apple Silicon Macs the images build for arm64; the first build is slower than on x86.
 
 `GET http://localhost:8000/api/health` shows `checks.llm.ok: true` once the key works. Without a key the platform still ingests, OCRs, indexes and searches documents; AI features report that the key is missing.
 
@@ -71,7 +83,7 @@ docker compose up -d --build
 
 The first build takes a while because torch, PaddleOCR and Docling are large (the backend image is ~4.7 GB). Python dependencies install from `backend/requirements.lock.txt`, a uv-resolved lock with CPU-only torch, so builds skip dependency resolution. MinIO no longer publishes community images, so `infra/minio/Dockerfile` builds it from the official source. On the first document, the embedding, PaddleOCR and Docling models download into cached volumes. The app starts with no data; a few made-up files for a smoke test are in `samples/`.
 
-**Standalone page:** `docintel.html` is a lightweight single-user client. While the stack runs, it is served at http://localhost:8765/docintel.html by the `page` service, and double-clicking the file opens that address (browsers block API calls from pages opened as files). `start-docintel.cmd` starts the stack if it isn't running, checks that Claude is ready and opens the page. It keeps documents in the browser and sends AI requests to this server's gateway (`/api/ai/chat`, `/api/ai/embed`), which holds the Anthropic key and applies auth, the model allow-list, rate limits and audit logging. Its sample documents are opt-in (Dashboard → *Load sample documents*). Its **Analytics** page lets you choose which documents to analyze: one, for that document's own analysis, or several to compare them. It can re-run or delete the chosen documents, *Reset analytics* puts back all documents, the last 30 days and the default charts, and *Download PDF report* saves the current analysis as a PDF built in the browser. With no analyzed documents, the page starts again from an empty state. Its **Data analysis** page reads Excel and CSV files in the browser (rows and columns, insights, a dashboard you can rearrange, a pivot table and an AI write-up) and can connect **live datasets** from a link, a REST API or a SQL query through this server; automatic refreshes run while the page is open. Use the Next.js app for multi-user work.
+**Standalone page:** `docintel.html` is a lightweight single-user client. While the stack runs, it is served at http://localhost:8765/docintel.html by the `page` service, and double-clicking the file opens that address (browsers block API calls from pages opened as files). `start-docintel.cmd` (Windows) or `./start-docintel.sh` (macOS and Linux) starts the stack if it isn't running, checks that Claude is ready and opens the page. It keeps documents in the browser and sends AI requests to this server's gateway (`/api/ai/chat`, `/api/ai/embed`), which holds the Anthropic key and applies auth, the model allow-list, rate limits and audit logging. Its sample documents are opt-in (Dashboard → *Load sample documents*). Its **Analytics** page lets you choose which documents to analyze: one, for that document's own analysis, or several to compare them. It can re-run or delete the chosen documents, *Reset analytics* puts back all documents, the last 30 days and the default charts, and *Download PDF report* saves the current analysis as a PDF built in the browser. With no analyzed documents, the page starts again from an empty state. Its **Data analysis** page reads Excel and CSV files in the browser (rows and columns, insights, a dashboard you can rearrange, a pivot table and an AI write-up) and can connect **live datasets** from a link, a REST API or a SQL query through this server; automatic refreshes run while the page is open. Use the Next.js app for multi-user work.
 
 ### Hardware sizing
 
@@ -97,14 +109,11 @@ In n8n, choose **Import from file** and pick `infra/n8n/docintel-document-events
 
 ### Use the public API
 
-Create a key in **Integrations → API keys**, then:
+Create a key in **Integrations → API keys**, then (on Windows type `curl.exe`, because `curl` in PowerShell is an alias for `Invoke-WebRequest`):
 
-```powershell
-curl.exe -H "X-API-Key: dik_your_key" http://localhost:8000/api/documents?limit=5
-```
-
-```powershell
-curl.exe -H "X-API-Key: dik_your_key" -F "files=@samples/sample-contract.pdf" http://localhost:8000/api/documents/upload
+```bash
+curl -H "X-API-Key: dik_your_key" "http://localhost:8000/api/documents?limit=5"
+curl -H "X-API-Key: dik_your_key" -F "files=@samples/sample-contract.pdf" http://localhost:8000/api/documents/upload
 ```
 
 ### Scan from a phone
@@ -121,6 +130,8 @@ docker compose up -d postgres redis qdrant elasticsearch minio clamav
 
 Backend (Python 3.11 is recommended; PaddlePaddle wheels can lag behind on newer Python versions):
 
+Windows (PowerShell):
+
 ```powershell
 cd backend
 python -m venv .venv; .\.venv\Scripts\Activate.ps1
@@ -130,18 +141,41 @@ Copy-Item ..\.env.example .env
 uvicorn app.main:app --reload --port 8000
 ```
 
-In a second terminal (Windows needs the `solo` pool):
+macOS / Linux:
+
+```bash
+cd backend
+python3.11 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python -m spacy download en_core_web_sm
+cp ../.env.example .env
+uvicorn app.main:app --reload --port 8000
+```
+
+On macOS, install Python 3.11 with `brew install python@3.11` (or pyenv). On Debian/Ubuntu, `sudo apt install python3.11 python3.11-venv` plus `libgl1 libglib2.0-0`, which OpenCV needs. If pip finds no PaddlePaddle wheel for your platform, keep the worker in Docker (`docker compose up -d worker`) and run only the API locally.
+
+In a second terminal, start the worker with the backend's virtual environment active. Windows needs the `solo` pool; macOS and Linux use the default pool, so leave `--pool=solo` out there:
 
 ```powershell
 celery -A app.workers.celery_app worker -Q documents,analysis,workflows,evaluation --pool=solo -l INFO
 ```
 
-Frontend:
+```bash
+celery -A app.workers.celery_app worker -Q documents,analysis,workflows,evaluation -l INFO
+```
 
-```powershell
+In a third terminal (any platform), the scheduler that polls connectors and sends approval reminders:
+
+```bash
+celery -A app.workers.celery_app beat -l INFO
+```
+
+Frontend (Node.js 20 or later). Use `Copy-Item` on Windows and `cp` on macOS and Linux:
+
+```bash
 cd frontend
 npm install
-Copy-Item .env.local.example .env.local
+cp .env.local.example .env.local
 npm run dev
 ```
 
@@ -179,11 +213,13 @@ infra/            Keycloak realm, n8n workflow, Postgres init
 
 ## Tests and CI
 
-```powershell
+These work the same in PowerShell, bash and zsh:
+
+```bash
 cd backend; pip install -r requirements-dev.txt; ruff check app tests; pytest -q   # Claude, connectors and HTTP are faked: no key needed
 ```
 
-```powershell
+```bash
 cd frontend; npm run lint; npm run build
 ```
 
@@ -191,8 +227,8 @@ CI (`.github/workflows/ci.yml`) runs both on every push and pull request. On pus
 
 ## Production deployment
 
-```powershell
-Copy-Item .env.production.example .env.production   # fill in every value
+```bash
+cp .env.production.example .env.production   # fill in every value (Copy-Item on Windows)
 docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production up -d --build
 ```
 
