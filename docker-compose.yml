@@ -15,6 +15,7 @@ x-backend-env: &backend-env
     KEYCLOAK_INTERNAL_URL: http://keycloak:8080
     LANGFUSE_HOST: http://langfuse:3000
     N8N_WEBHOOK_BASE_URL: http://n8n:5678/webhook
+    MIGRATE_ON_STARTUP: "false"  # the one-shot `migrate` service applies migrations before the API and workers start
   volumes:
     - hf_cache:/root/.cache/huggingface
     - paddle_cache:/root/.paddlex
@@ -136,12 +137,22 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
 
+  # Applies the Alembic migrations in backend/migrations, then exits. The API and workers wait for it to succeed.
+  migrate:
+    build: ./backend
+    <<: *backend-env
+    command: python -m app.migrate
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
   api:
     build: ./backend
     <<: *backend-env
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000
     ports: ["8000:8000"]
     depends_on:
+      migrate: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
       minio: { condition: service_healthy }
@@ -153,6 +164,7 @@ services:
     <<: *backend-env
     command: celery -A app.workers.celery_app worker --loglevel=INFO --concurrency=${WORKER_CONCURRENCY:-2} -Q documents,analysis,workflows,evaluation
     depends_on:
+      migrate: { condition: service_completed_successfully }
       api: { condition: service_started }
 
   beat:

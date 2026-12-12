@@ -41,6 +41,9 @@ class Settings(BaseSettings):
 
     # Data stores
     database_url: str = "postgresql+psycopg://docintel:docintel@localhost:5432/docintel"
+    # Apply Alembic migrations when the API starts (backend/migrations). Docker Compose runs them once in the
+    # one-shot `migrate` service instead and turns this off.
+    migrate_on_startup: bool = True
     redis_url: str = "redis://localhost:6379/0"
     qdrant_url: str = "http://localhost:6333"
     qdrant_collection: str = "document_chunks"
