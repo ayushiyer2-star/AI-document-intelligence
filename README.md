@@ -192,7 +192,7 @@ backend/app
 backend/migrations  Alembic migrations (schema history; run by the `migrate` service)
 frontend/src      Next.js App Router pages, shadcn/ui components, Keycloak auth, typed API client
 infra/            Keycloak realm, n8n workflow, Postgres init
-.github/workflows CI: ruff + pytest, ESLint + Next build, Docker images to GHCR
+.github/workflows CI: ruff + pytest, ESLint + Vitest + Next build + Playwright, Docker images to GHCR
 ```
 
 ## Tests and CI
@@ -202,8 +202,11 @@ cd backend; pip install -r requirements-dev.txt; ruff check app tests; pytest -q
 ```
 
 ```powershell
-cd frontend; npm run lint; npm run build
+cd frontend; npm run lint; npm run typecheck; npm test      # Vitest + Testing Library unit and page tests (jsdom, API mocked)
+npm run build; npx playwright install chromium; npm run test:e2e   # Playwright smoke tests on the production build
 ```
+
+Frontend tests need Node 22. The Playwright tests start the built app themselves and answer every API call with mocks (`frontend/e2e/mock-api.ts`), so no backend is needed. Page tests live next to the code in `__tests__` folders; shared fetch mocks are in `frontend/src/test/`.
 
 CI (`.github/workflows/ci.yml`) runs both on every push and pull request. On pushes to `main` it also builds the backend and frontend images and pushes them to GHCR.
 
