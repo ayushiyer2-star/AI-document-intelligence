@@ -37,22 +37,10 @@ def session_scope() -> Iterator[Session]:
         db.close()
 
 
-# Columns added to existing tables after the first release. create_all() only creates missing
-# tables, so these are added in place (idempotent; PostgreSQL syntax).
-ADDED_COLUMNS: dict[str, dict[str, str]] = {
-    "documents": {"processed_at": "TIMESTAMP WITH TIME ZONE", "processing_ms": "INTEGER",
-                  "visibility": "VARCHAR(16) NOT NULL DEFAULT 'org'"},
-}
-
-
 def init_db() -> None:
-    from sqlalchemy import text
+    """Bring the schema up to date at API startup (unless MIGRATE_ON_STARTUP=false). See app/migrate.py."""
+    if not settings.migrate_on_startup:
+        return
+    from app.migrate import upgrade_db
 
-    from app import models  # noqa: F401  (register tables)
-
-    Base.metadata.create_all(bind=engine)
-    if engine.dialect.name == "postgresql":
-        with engine.begin() as conn:
-            for table, cols in ADDED_COLUMNS.items():
-                for name, ddl in cols.items():
-                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {name} {ddl}"))
+    upgrade_db()

@@ -127,7 +127,7 @@ python -m venv .venv; .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python -m spacy download en_core_web_sm
 Copy-Item ..\.env.example .env
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 8000   # applies database migrations on startup
 ```
 
 In a second terminal (Windows needs the `solo` pool):
@@ -158,6 +158,23 @@ All settings are environment variables (see `.env.example` and `backend/app/conf
 - `EMBEDDING_MODEL`: any Sentence Transformers model. Delete the Qdrant collection after changing it, because vector sizes differ.
 - `CLAMAV_FAIL_CLOSED=true`: rejects files when ClamAV is unreachable. Use this in production.
 - `OCR_LANG`, `OCR_MIN_TEXT_CHARS`: PaddleOCR language, and the threshold below which a PDF page counts as scanned.
+- `MIGRATE_ON_STARTUP` (default `true`): the API applies database migrations when it starts. Docker Compose sets it to `false` because its one-shot `migrate` service does that first.
+
+## Database migrations
+
+The PostgreSQL schema is managed with [Alembic](https://alembic.sqlalchemy.org/); the migrations live in `backend/migrations/versions`. With Docker Compose, the `migrate` service runs `python -m app.migrate` before the API and workers start, so `docker compose up` (or the production command) is all an upgrade needs. Outside Docker the API does the same on startup.
+
+Databases created before migrations existed are adopted automatically: the first run applies the old in-place column upgrades, records the baseline revision `0001` and continues from there. Nothing is dropped or recreated.
+
+To change the schema, edit `backend/app/models.py`, then from `backend/` with `DATABASE_URL` pointing at an up-to-date database:
+
+```powershell
+alembic revision --autogenerate -m "add invoices.due_date"   # writes migrations/versions/<rev>_add_invoices_due_date.py
+# review the generated file, then
+alembic upgrade head
+```
+
+`pytest` fails while the models and migrations disagree, so CI catches a forgotten migration. More commands (status, rollback, SQL preview) are in [backend/migrations/README.md](backend/migrations/README.md).
 
 ## Project layout
 
@@ -172,6 +189,7 @@ backend/app
   workflows/      condition evaluator + LangGraph workflow engine (n8n actions)
   evaluation/     Ragas + DeepEval runner, Langfuse scores
   workers/        Celery app, pipeline tasks, beat job that re-queues stuck documents
+backend/migrations  Alembic migrations (schema history; run by the `migrate` service)
 frontend/src      Next.js App Router pages, shadcn/ui components, Keycloak auth, typed API client
 infra/            Keycloak realm, n8n workflow, Postgres init
 .github/workflows CI: ruff + pytest, ESLint + Next build, Docker images to GHCR
@@ -203,4 +221,4 @@ Still your responsibility before go-live:
 - **Validate on your own documents.** The test suites prove the code paths, not accuracy on your data. Upload a representative set, review/correct the extracted fields (the Evaluation page then reports field-level accuracy per document type) and run a golden-set RAG evaluation with real questions.
 - **Security review.** Run a penetration test and dependency scan, create real Keycloak users/groups, rotate secrets, back up Postgres/MinIO, and restrict outbound egress (admin-created `webhook` actions accept any URL, and live datasets fetch public links and APIs that users enter).
 - **Data processing terms** with Anthropic for any personal or regulated data.
-- Schema changes use `create_all` plus additive column upgrades; add Alembic migrations before evolving the models further.
+- **Back up Postgres before upgrading.** Schema changes ship as Alembic migrations and run automatically on `up`; review new files in `backend/migrations/versions` before deploying them.
