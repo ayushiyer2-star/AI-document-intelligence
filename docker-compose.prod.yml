@@ -114,6 +114,10 @@ services:
       LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_ADMIN_PASSWORD:?set LANGFUSE_ADMIN_PASSWORD}
     ports: !reset []
 
+  migrate:
+    <<: *backend-prod
+    restart: "no"  # one-shot: exits once the schema is up to date
+
   api:
     <<: *backend-prod
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips="*"

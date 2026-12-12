@@ -13,6 +13,8 @@ aiosignal==1.4.0
     # via aiohttp
 aistudio-sdk==0.3.9
     # via paddlex
+alembic==1.20.1
+    # via -r requirements.txt
 amqp==5.4.2
     # via kombu
 annotated-doc==0.0.7
@@ -357,12 +359,16 @@ lxml==6.2.1
     #   python-pptx
 mail-parser==4.13.0
     # via docling-slim
+mako==1.4.3
+    # via alembic
 markdown-it-py==4.3.0
     # via rich
 marko==2.2.5
     # via docling-slim
 markupsafe==3.0.4
-    # via jinja2
+    # via
+    #   jinja2
+    #   mako
 mdurl==0.1.2
     # via markdown-it-py
 minio==7.2.20
@@ -837,6 +843,7 @@ spacy-loggers==1.0.5
     # via spacy
 sqlalchemy==2.1.9
     # via
+    #   alembic
     #   -r requirements.txt
     #   langchain-classic
     #   langchain-community
@@ -932,6 +939,7 @@ typer==0.27.3
     #   weasel
 typing-extensions==4.16.0
     # via
+    #   alembic
     #   aiohttp
     #   aiosignal
     #   anyio
